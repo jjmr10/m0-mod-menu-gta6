@@ -50,7 +50,7 @@ pub const DLSS5_SUBTABS: [&str; 4] = ["Neural Engine", "Boost & FG", "Display & 
 /// AMD-tailored sub-tab labels for `SubmenuId::Dlss5Engine` on Radeon GPUs.
 pub const AMD_HUB_SUBTABS: [&str; 4] = ["AMD Hub", "FSR & FG", "HDR & Shield", "Profiles"];
 
-// Segregated sub-tab bars for major Built-In GTA VI Trainer pages (Q/E, [/], LT/RT, mouse click).
+// Segregated sub-tab bars for major Built-In GTA VI Trainer pages (Num 7/9, LT/RT, mouse click).
 pub const TRAINER_HOME_SUBTABS: [&str; 4] = ["All", "Player", "Ride & Gun", "World"];
 pub const TRAINER_PLAYER_SUBTABS: [&str; 4] =
     ["Vitals & Law", "Superpowers", "Survival", "Camera & Scale"];
@@ -280,7 +280,7 @@ impl SubmenuId {
 
     pub fn breadcrumb(self) -> &'static str {
         match self {
-            Self::Main => "M0 BOOST HOME  •  [TAB] TRAINER",
+            Self::Main => "M0 BOOST HOME  •  [NUM .] TRAINER",
             Self::Presets => "AUTO-TUNE, PRESETS & SLOTS",
             Self::Dlss5Engine => "DLSS 5 NEURAL ENGINE",
             Self::LiveGovernor => "CPU & THREAD GOVERNOR",
@@ -290,7 +290,7 @@ impl SubmenuId {
             Self::PictureStudio | Self::TrainerPicture => "NO BLUR, SHARPENING, DE-HAZE & COLOR STUDIO",
             Self::HudThemes => "HUD & THEMES",
             Self::Diagnostics => "HARDWARE & LIVE DIAGNOSTICS",
-            Self::TrainerHome => "M0 TRAINER HOME  •  [TAB] BOOST",
+            Self::TrainerHome => "M0 TRAINER HOME  •  [NUM .] BOOST",
             Self::TrainerPresets => "SAVE, LOAD & AUTO-APPLY TRAINER TOGGLES",
             Self::TrainerPlayer => "PLAYER & SUPERPOWERS",
             Self::TrainerProfile => "CRIMINAL PROFILE (TEMPERAMENT) & RELATIONSHIP",
@@ -837,6 +837,27 @@ pub struct BoostMenuState {
     /// Latest canvas pointer coordinates for wheel fine-adjustment & hover cues.
     pub last_mouse_cx: i32,
     pub last_mouse_cy: i32,
+    /// Last position of each mode, saved on leaving it and restored on returning to it.
+    boost_view: SavedView,
+    trainer_view: SavedView,
+}
+
+/// Navigation position of one mode (Boost or Trainer), kept while that mode is not on screen.
+#[derive(Clone, Debug)]
+struct SavedView {
+    submenu: SubmenuId,
+    stack: Vec<(SubmenuId, usize)>,
+    cursor: usize,
+}
+
+impl SavedView {
+    fn root(submenu: SubmenuId) -> Self {
+        Self {
+            submenu,
+            stack: Vec::new(),
+            cursor: 0,
+        }
+    }
 }
 
 impl BoostMenuState {
@@ -914,6 +935,8 @@ impl BoostMenuState {
             dragging_slider_idx: None,
             last_mouse_cx: -1,
             last_mouse_cy: -1,
+            boost_view: SavedView::root(SubmenuId::Main),
+            trainer_view: SavedView::root(SubmenuId::TrainerHome),
         };
         st.rebuild_items();
         st
@@ -992,6 +1015,31 @@ impl BoostMenuState {
         self.dirty_ui = true;
     }
 
+    /// Saves the position of the mode on screen and restores the last one of the other mode.
+    fn show_mode(&mut self, to_trainer: bool) {
+        if self.submenu.is_trainer() == to_trainer {
+            return;
+        }
+        let current = SavedView {
+            submenu: self.submenu,
+            stack: std::mem::take(&mut self.stack),
+            cursor: self.cursor,
+        };
+        let restored = if to_trainer {
+            self.boost_view = current;
+            self.trainer_view.clone()
+        } else {
+            self.trainer_view = current;
+            self.boost_view.clone()
+        };
+
+        self.submenu = restored.submenu;
+        self.stack = restored.stack;
+        self.cursor = restored.cursor;
+        self.dragging_slider_idx = None;
+    }
+
+    /// Opens or closes the Boost menu, resuming at the page and row where it was left.
     pub fn toggle_open(&mut self) {
         if self.cfg.mod_menu_only {
             return;
@@ -1002,11 +1050,7 @@ impl BoostMenuState {
         }
         self.open = !self.open;
         if self.open {
-            if self.submenu.is_trainer() {
-                self.submenu = SubmenuId::Main;
-                self.stack.clear();
-                self.cursor = 0;
-            }
+            self.show_mode(false);
             injector::invalidate_fg_cache();
             self.refresh_slot_flags();
             self.rebuild_items();
@@ -1019,6 +1063,7 @@ impl BoostMenuState {
         self.dirty_ui = true;
     }
 
+    /// Opens or closes the Trainer, resuming at the page and row where it was left.
     pub fn toggle_trainer(&mut self) {
         if self.open && self.submenu.is_trainer() {
             self.open = false;
@@ -1030,14 +1075,14 @@ impl BoostMenuState {
             return;
         }
         self.open = true;
-        self.stack.clear();
-        self.submenu = SubmenuId::TrainerHome;
-        self.cursor = 0;
+        self.show_mode(true);
         m0_trainer_engine::poll_telemetry_if_due();
         self.rebuild_items();
         self.dirty_ui = true;
     }
 
+    /// Switches between Boost and Trainer, resuming each one where it was left.
+    /// Selecting the mode already on screen returns to its home page.
     pub fn switch_mode_tab(&mut self, to_trainer: bool) {
         if self.cfg.mod_menu_only && !to_trainer {
             return;
@@ -1057,15 +1102,12 @@ impl BoostMenuState {
             }
             return;
         }
-        self.stack.clear();
-        self.submenu = if to_trainer {
+        self.show_mode(to_trainer);
+        if to_trainer {
             m0_trainer_engine::poll_telemetry_if_due();
-            SubmenuId::TrainerHome
         } else {
             self.refresh_slot_flags();
-            SubmenuId::Main
-        };
-        self.cursor = 0;
+        }
         self.rebuild_items();
         self.dirty_ui = true;
     }
@@ -4137,7 +4179,7 @@ impl BoostMenuState {
                 if delta == 0 {
                     crate::set_pad_capture_slot(1);
                     self.push_toast(
-                        "Press & release Controller / DualShock buttons (Esc = cancel, Backspace = Off)...",
+                        "Press & release Controller / DualShock buttons (Num 0 = cancel, Num . = Off)...",
                         true,
                     );
                 } else {
@@ -4160,7 +4202,7 @@ impl BoostMenuState {
                 if delta == 0 {
                     crate::set_pad_capture_slot(2);
                     self.push_toast(
-                        "Press & release Controller / DualShock buttons for Trainer (Esc = cancel, Backspace = Off)...",
+                        "Press & release Controller / DualShock buttons for Trainer (Num 0 = cancel, Num . = Off)...",
                         true,
                     );
                 } else {
@@ -4183,7 +4225,7 @@ impl BoostMenuState {
                 if delta == 0 {
                     crate::set_pad_capture_slot(3);
                     self.push_toast(
-                        "Press & release Controller / DualShock buttons for Waypoint (Esc = cancel, Backspace = Off)...",
+                        "Press & release Controller / DualShock buttons for Waypoint (Num 0 = cancel, Num . = Off)...",
                         true,
                     );
                 } else {
@@ -4206,7 +4248,7 @@ impl BoostMenuState {
                 if delta == 0 {
                     crate::set_pad_capture_slot(4);
                     self.push_toast(
-                        "Press & release Controller / DualShock buttons for Registered Ride (Esc = cancel, Backspace = Off)...",
+                        "Press & release Controller / DualShock buttons for Registered Ride (Num 0 = cancel, Num . = Off)...",
                         true,
                     );
                 } else {
@@ -7078,7 +7120,7 @@ impl BoostMenuState {
                     fmt_pad_slot(1, c.open_pad),
                     ItemAction::BindOpenPad,
                     ApplyMode::LiveInstant,
-                    "Enter/Cross to assign any Xbox or DualShock combo; Left/Right presets",
+                    "Num 5/Cross to assign any Xbox or DualShock combo; Left/Right presets",
                     format!(
                         "Detected: {pad_badge}. Supports Xbox XInput, DualShock 4 & DualSense (USB/BT). Hold 2 buttons (e.g. L1+R1, L3+R3) or press Touchpad/Mute."
                     ),
@@ -7088,9 +7130,9 @@ impl BoostMenuState {
                     fmt_pad_slot(2, c.trainer_pad),
                     ItemAction::BindTrainerPad,
                     ApplyMode::LiveInstant,
-                    "Enter/Cross to assign Trainer button combo; Left/Right presets",
+                    "Num 5/Cross to assign Trainer button combo; Left/Right presets",
                     format!(
-                        "Detected: {pad_badge}. Opens Built-In GTA VI Trainer directly from Xbox, DualShock 4 or DualSense (Backspace = Off)."
+                        "Detected: {pad_badge}. Opens Built-In GTA VI Trainer directly from Xbox, DualShock 4 or DualSense (Num . = Off)."
                     ),
                 ),
                 MenuItem::value(
@@ -7098,9 +7140,9 @@ impl BoostMenuState {
                     fmt_pad_slot(3, c.waypoint_pad),
                     ItemAction::BindWaypointPad,
                     ApplyMode::LiveInstant,
-                    "Enter/Cross to assign Waypoint TP combo; Left/Right presets",
+                    "Num 5/Cross to assign Waypoint TP combo; Left/Right presets",
                     format!(
-                        "Detected: {pad_badge}. Instant map waypoint teleport (default L1/LB + D-Left is GTA radio-safe; Backspace = Off)."
+                        "Detected: {pad_badge}. Instant map waypoint teleport (default L1/LB + D-Left is GTA radio-safe; Num . = Off)."
                     ),
                 ),
                 MenuItem::value(
@@ -7108,9 +7150,9 @@ impl BoostMenuState {
                     fmt_pad_slot(4, c.deliver_veh_pad),
                     ItemAction::BindDeliverVehPad,
                     ApplyMode::LiveInstant,
-                    "Enter/Cross to assign Xbox or DualShock combo for Registered Ride",
+                    "Num 5/Cross to assign Xbox or DualShock combo for Registered Ride",
                     format!(
-                        "Detected: {pad_badge}. Summons your active registered vehicle anytime in-world (Backspace = Off)."
+                        "Detected: {pad_badge}. Summons your active registered vehicle anytime in-world (Num . = Off)."
                     ),
                 ),
                 MenuItem::toggle(
@@ -7142,8 +7184,8 @@ impl BoostMenuState {
                     c.mouse_nav,
                     ItemAction::ToggleMouseNav,
                     ApplyMode::LiveInstant,
-                    "Hover, Left/Right click, Wheel — zero camera spin",
-                    "Click Back pill or arrow halves to adjust values fast.",
+                    "OFF: the game keeps the mouse | ON: the mouse drives the menu",
+                    "Keep it OFF to aim and look around with the menu open.",
                 ),
                 MenuItem::action_btn(
                     "Reset Stutter Stats",
@@ -7678,6 +7720,7 @@ mod tests {
         let hw = HardwareProfile::default();
         let cfg = BoostConfig::for_hardware(&hw);
         let mut menu = BoostMenuState::new(cfg, hw);
+        menu.cfg.mouse_nav = true;
         menu.toggle_open();
         assert_eq!(
             menu.cfg.active_profile,
@@ -7700,10 +7743,58 @@ mod tests {
     }
 
     #[test]
+    fn reopening_the_menu_resumes_page_row_and_back_stack() {
+        let hw = HardwareProfile::default();
+        let cfg = BoostConfig::for_hardware(&hw);
+        let mut menu = BoostMenuState::new(cfg, hw);
+
+        // Trainer: leave a nested page with a non-default row selected.
+        menu.toggle_trainer();
+        menu.cursor = 0;
+        let _ = menu.activate(0);
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        menu.move_cursor(1);
+        menu.move_cursor(1);
+        let trainer_row = menu.cursor;
+        assert_ne!(trainer_row, 0);
+        menu.toggle_trainer();
+        assert!(!menu.open);
+
+        menu.toggle_trainer();
+        assert!(menu.open);
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        assert_eq!(menu.cursor, trainer_row);
+
+        // Boost keeps its own position, independent from the Trainer.
+        menu.switch_mode_tab(false);
+        assert_eq!(menu.submenu, SubmenuId::Main);
+        menu.cursor = 2;
+        let _ = menu.activate(0);
+        assert_eq!(menu.submenu, SubmenuId::LiveGovernor);
+        menu.toggle_open();
+        assert!(!menu.open);
+
+        menu.toggle_trainer();
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        assert_eq!(menu.cursor, trainer_row);
+        menu.toggle_trainer();
+        menu.toggle_open();
+        assert_eq!(menu.submenu, SubmenuId::LiveGovernor);
+
+        // The back stack survives too: one step returns to the parent, the next one closes.
+        menu.go_back();
+        assert_eq!(menu.submenu, SubmenuId::Main);
+        assert!(menu.open);
+        menu.go_back();
+        assert!(!menu.open);
+    }
+
+    #[test]
     fn built_in_trainer_tabs_and_menus_work() {
         let hw = HardwareProfile::default();
         let cfg = BoostConfig::for_hardware(&hw);
         let mut menu = BoostMenuState::new(cfg, hw);
+        menu.cfg.mouse_nav = true;
         menu.toggle_trainer();
         assert!(menu.open);
         assert_eq!(menu.submenu, SubmenuId::TrainerHome);
@@ -7773,6 +7864,7 @@ mod tests {
         let hw = HardwareProfile::default();
         let cfg = BoostConfig::for_hardware(&hw);
         let mut menu = BoostMenuState::new(cfg, hw);
+        menu.cfg.mouse_nav = true;
         menu.open = true;
 
         // Interactive top-right preset chip hit-test & quick cycle
@@ -9991,6 +10083,7 @@ mod tests {
         let hw = HardwareProfile::default();
         let cfg = BoostConfig::for_hardware(&hw);
         let mut menu = BoostMenuState::new(cfg, hw);
+        menu.cfg.mouse_nav = true;
         menu.open = true;
 
         let expected: &[(SubmenuId, usize)] = &[

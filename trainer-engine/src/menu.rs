@@ -9,6 +9,8 @@ pub struct SavedCoord {
 /// Lock-free input/camera bridge read by `hook.rs` on the game's main simulation thread.
 pub struct LiveBridge {
     pub menu_open: AtomicBool,
+    /// The open menu owns the mouse, so movement and combat hotkeys must not react to input.
+    pub input_captured: AtomicBool,
     pub aim_held: AtomicBool,
     pub pad_buttons: AtomicU32,
     pub pad_lt_u8: AtomicU32,
@@ -28,6 +30,7 @@ pub struct LiveBridge {
 
 pub static BRIDGE: LiveBridge = LiveBridge {
     menu_open: AtomicBool::new(false),
+    input_captured: AtomicBool::new(false),
     aim_held: AtomicBool::new(false),
     pad_buttons: AtomicU32::new(0),
     pad_lt_u8: AtomicU32::new(0),

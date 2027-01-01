@@ -3503,6 +3503,9 @@ pub struct BoostConfig {
     /// telemetry HUD, FPS cap, and `[Insert]` Boost menu — keeping `[Insert]` free for OptiScaler/ReShade).
     pub mod_menu_only: bool,
     pub quick_hotkeys: bool,
+    /// Lets the mouse drive the open menu instead of the game. Default `false`: the game keeps
+    /// the mouse. Saved as `menu_mouse_capture`; the former `mouse_nav` key defaulted to ON and
+    /// is ignored on purpose.
     pub mouse_nav: bool,
     /// Win32 IAT input hooks (`GetAsyncKeyState` / `GetKeyState` / `GetRawInputData`).
     /// Default `true` (isolates GTA VI phone/camera). Set `input_hooks=0` in `M0Config.ini`
@@ -4047,7 +4050,7 @@ impl BoostConfig {
             auto_install_updates: true,
             mod_menu_only: false,
             quick_hotkeys: true,
-            mouse_nav: true,
+            mouse_nav: false,
             input_hooks: true,
             language: Language::English,
             theme: ThemeId::M0Neon,
@@ -5297,7 +5300,7 @@ impl BoostConfig {
         cfg.auto_install_updates = get_bool("auto_install_updates", cfg.auto_install_updates);
         cfg.mod_menu_only = get_bool("mod_menu_only", cfg.mod_menu_only);
         cfg.quick_hotkeys = get_bool("quick_hotkeys", cfg.quick_hotkeys);
-        cfg.mouse_nav = get_bool("mouse_nav", cfg.mouse_nav);
+        cfg.mouse_nav = get_bool("menu_mouse_capture", cfg.mouse_nav);
         cfg.input_hooks = get_bool("input_hooks", cfg.input_hooks);
         if let Some(l) = map.get("language") {
             cfg.language = Language::from_name(l);
@@ -5625,7 +5628,7 @@ impl BoostConfig {
              auto_install_updates={}\r\n\
              mod_menu_only={}\r\n\
              quick_hotkeys={}\r\n\
-             mouse_nav={}\r\n\
+             menu_mouse_capture={}\r\n\
              input_hooks={}\r\n\
              language={}\r\n\
              theme={}\r\n\
@@ -6254,6 +6257,22 @@ pub fn append_boost_log(msg: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mouse_stays_in_the_game_unless_capture_is_enabled() {
+        let hw = HardwareProfile::default();
+        let dir = std::env::temp_dir().join(format!("m0_mouse_capture_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ini = dir.join("M0Config.ini");
+
+        // The former key defaulted to ON, so it must not capture the mouse after an update.
+        std::fs::write(&ini, "mouse_nav=1\r\n").unwrap();
+        assert!(!BoostConfig::load_from_file(&ini, &hw).mouse_nav);
+        std::fs::write(&ini, "menu_mouse_capture=1\r\n").unwrap();
+        assert!(BoostConfig::load_from_file(&ini, &hw).mouse_nav);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn config_roundtrip_custom_slots_and_hotkey_guardrail() {

@@ -583,7 +583,7 @@ pub fn run_preview_window() {
             }
             WM_MOUSEWHEEL => {
                 let delta = ((wparam.0 >> 16) as u16) as i16 as i32;
-                let dir = if delta > 0 { 0x26 } else { 0x28 };
+                let dir = if delta > 0 { 0x68 } else { 0x62 };
                 crate::handle_preview_key(dir);
                 let _ = unsafe {
                     windows::Win32::Graphics::Gdi::InvalidateRect(Some(hwnd), None, false)
@@ -664,7 +664,7 @@ pub fn run_preview_window() {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             class_name,
-            w!("M0 Mod Menu v1.0.0 — Live Preview (Arrows / Enter / Backspace / Tab / F4 / Insert)"),
+            w!("M0 Mod Menu v1.0.0 — Live Preview (Numpad / F4 / Insert)"),
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             CW_USEDEFAULT,
             CW_USEDEFAULT,

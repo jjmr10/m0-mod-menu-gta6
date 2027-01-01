@@ -1727,7 +1727,7 @@ pub fn inject_freecam_mouse_delta(dx: f32, dy: f32) {
     let _ = apply_freecam_mouse_delta(dx, dy);
 }
 
-fn step_freecam_mouse_look(base: u64, rvas: &RvaTable, active: bool, menu_open: bool) {
+fn step_freecam_mouse_look(base: u64, rvas: &RvaTable, active: bool, input_captured: bool) {
     if !active || !FREECAM_MOUSE_LOOK_ON.load(Ordering::Relaxed) {
         if FREECAM_LOOK_SEEDED.load(Ordering::Relaxed) {
             FREECAM_LOOK_SEEDED.store(false, Ordering::Release);
@@ -1751,7 +1751,7 @@ fn step_freecam_mouse_look(base: u64, rvas: &RvaTable, active: bool, menu_open: 
         FREECAM_CURSOR_ARMED.store(false, Ordering::Relaxed);
         return;
     }
-    if menu_open {
+    if input_captured {
         FREECAM_CURSOR_ARMED.store(false, Ordering::Relaxed);
         return;
     }
@@ -4768,7 +4768,7 @@ fn step_animal_jump_hotkey(base: u64, rvas: &RvaTable, bird_boost_holding_jump: 
 
 /// Smooth camera-aligned animal movement, turning, predator sprint, aquatic 3D swimming,
 /// stamina upkeep, and curb-ragdoll stability while transformed into any GTA VI animal!
-fn step_animal_locomotion(base: u64, rvas: &RvaTable, tick: u64, menu_open: bool) {
+fn step_animal_locomotion(base: u64, rvas: &RvaTable, tick: u64, input_captured: bool) {
     let Some(ped) = read_local_ped(base, rvas) else {
         ANIMAL_PREV_PED.store(0, Ordering::Relaxed);
         return;
@@ -4802,7 +4802,7 @@ fn step_animal_locomotion(base: u64, rvas: &RvaTable, tick: u64, menu_open: bool
         0.0
     };
 
-    if menu_open
+    if input_captured
         || !ANIMAL_CONTROL_ASSIST_ON.load(Ordering::Relaxed)
         || ACTIVE_MELEE_BURST_TICKS.load(Ordering::Relaxed) > 0
         || POST_SWAP_SETTLE_TICKS.load(Ordering::Relaxed) > 0
@@ -8335,7 +8335,7 @@ extern "system" fn menyoo_main_tick_trampoline() {
         || HAS_DEFERRED_DESTROY_PEDS.load(Ordering::Relaxed)
         || HAS_GOOFY_ACTIVE.load(Ordering::Relaxed)
         || (R3_RANDOM_VOICE_ON.load(Ordering::Relaxed)
-            && !BRIDGE.menu_open.load(Ordering::Relaxed)
+            && !BRIDGE.input_captured.load(Ordering::Relaxed)
             && ((BRIDGE.pad_buttons.load(Ordering::Relaxed) & PAD_R3) != 0
                 || R3_VOICE_PREV_BTN.load(Ordering::Relaxed)))
         || HAS_PENDING_APPEARANCE.load(Ordering::Relaxed)
@@ -8619,19 +8619,19 @@ extern "system" fn menyoo_main_tick_trampoline() {
         apply_player_reset_flags(base, &rvas, reset_bits);
     }
 
-    // 4. Per-tick 3D physics, movement & Spooner keyboard manipulation (only when menu closed!).
-    let menu_open = BRIDGE.menu_open.load(Ordering::Relaxed);
+    // 4. Per-tick 3D physics, movement & Spooner keyboard manipulation (paused while the menu captures input).
+    let input_captured = BRIDGE.input_captured.load(Ordering::Relaxed);
     let freecam_active =
         (loops & LOOP_FREECAM_NOCLIP) != 0 || (loops_ex & LOOP_EX_DETACHED_CAM) != 0;
     let pt_mov = (prof && ((loops & PER_TICK_MASK) != 0 || freecam_active)).then(Instant::now);
     if freecam_active || FREECAM_LOOK_SEEDED.load(Ordering::Relaxed) {
-        step_freecam_mouse_look(base, &rvas, freecam_active, menu_open);
+        step_freecam_mouse_look(base, &rvas, freecam_active, input_captured);
     }
     if (loops & LOOP_FREECAM_NOCLIP) == 0 && NOCLIP_ANCHOR_VALID.load(Ordering::Relaxed) {
         NOCLIP_ANCHOR_VALID.store(false, Ordering::Release);
     }
     if (loops & LOOP_SUPER_JUMP) != 0 && (loops & LOOP_FREECAM_NOCLIP) == 0 {
-        step_super_jump(base, &rvas, menu_open);
+        step_super_jump(base, &rvas, input_captured);
     } else {
         SUPER_JUMP_PREV_BTN.store(false, Ordering::Relaxed);
         SUPER_JUMP_ARC_START_MS.store(0, Ordering::Relaxed);
@@ -8640,7 +8640,7 @@ extern "system" fn menyoo_main_tick_trampoline() {
     }
     if (loops & (LOOP_EXPLOSIVE_AMMO | LOOP_FIRE_AMMO)) != 0
         && (loops & LOOP_FREECAM_NOCLIP) == 0
-        && !menu_open
+        && !input_captured
     {
         step_explosive_and_fire_ammo(base, &rvas, loops);
     } else {
@@ -8650,8 +8650,8 @@ extern "system" fn menyoo_main_tick_trampoline() {
     if (loops & LOOP_FREECAM_NOCLIP) != 0 {
         SUPER_RUN_PREV_PED.store(0, Ordering::Relaxed);
         SUPER_RUN_PREV_MS.store(0, Ordering::Relaxed);
-        step_noclip_flight(base, &rvas, menu_open);
-    } else if !menu_open {
+        step_noclip_flight(base, &rvas, input_captured);
+    } else if !input_captured {
         if (loops & LOOP_SUPER_RUN) != 0 {
             step_super_run(base, &rvas, tick);
         } else {
@@ -8726,7 +8726,7 @@ extern "system" fn menyoo_main_tick_trampoline() {
     if (loops & LOOP_SPOONER_ATTACH) != 0 {
         step_spooner_attached(base, &rvas);
     }
-    if (loops & LOOP_SPOONER_MODE) != 0 && !menu_open {
+    if (loops & LOOP_SPOONER_MODE) != 0 && !input_captured {
         step_spooner_hotkeys(base, &rvas);
     }
     if let Some(t0) = pt_mov {
@@ -8810,15 +8810,15 @@ extern "system" fn menyoo_main_tick_trampoline() {
     }
 
     // 5c. First-Person ped visibility hygiene, Detached Photo/Drone Cam, & Extra Chaos/Powers/Photo Freeze.
-    step_first_person_and_detached_cam(base, &rvas, loops, loops_ex, tick, menu_open);
-    step_extra_powers_and_photo_freeze(base, &rvas, loops_ex, tick, menu_open);
+    step_first_person_and_detached_cam(base, &rvas, loops, loops_ex, tick, input_captured);
+    step_extra_powers_and_photo_freeze(base, &rvas, loops_ex, tick, input_captured);
     extras::tick(base, &rvas);
 
     // 5d. Schema v11.0 Extended Loops (Player Powers, Eagle Eye, Animal Ride, Carry, Tow, Slam, Triggerbot,
     //     Tranq Rounds, PTFX Flame/Wheel Trails, Teleporter Portals, Live FOV Lock, Rope Tether, Task Seq)!
     if loops_ex != 0 {
         let pt0 = prof.then(Instant::now);
-        step_extended_loops_v11(base, &rvas, loops_ex, tick, menu_open);
+        step_extended_loops_v11(base, &rvas, loops_ex, tick, input_captured);
         if let Some(t0) = pt0 {
             record_loop_profile_us(PROF_EXTENDED_V11, t0.elapsed().as_micros() as u64);
         }
@@ -9615,7 +9615,7 @@ fn write_entity_pos(base: u64, rvas: &RvaTable, pos: [f32; 3], reset_vel: bool) 
     }
 }
 
-fn step_noclip_flight(base: u64, rvas: &RvaTable, menu_open: bool) {
+fn step_noclip_flight(base: u64, rvas: &RvaTable, input_captured: bool) {
     let cur_veh = read_current_vehicle(base, rvas);
     let in_veh = cur_veh.is_some();
     let target = cur_veh.or_else(|| read_local_ped(base, rvas));
@@ -9641,7 +9641,7 @@ fn step_noclip_flight(base: u64, rvas: &RvaTable, menu_open: bool) {
     };
     // Always kill gravity velocity while floating in No-Clip!
     set_entity_velocity_native(base, rvas, ent, [0.0, 0.0, 0.0]);
-    if !menu_open {
+    if !input_captured {
         let mut speed = 0.65 * f32::from_bits(NOCLIP_SPEED_BITS.load(Ordering::Relaxed));
         let vk_fwd = BRIDGE.fc_fwd_vk.load(Ordering::Relaxed) as i32;
         let vk_back = BRIDGE.fc_back_vk.load(Ordering::Relaxed) as i32;
@@ -9878,7 +9878,7 @@ pub(crate) fn super_jump_forward_speed(
     }
 }
 
-fn step_super_jump(base: u64, rvas: &RvaTable, menu_open: bool) {
+fn step_super_jump(base: u64, rvas: &RvaTable, input_captured: bool) {
     if read_current_vehicle(base, rvas).is_some() || IS_ANIMAL_PLAYER.load(Ordering::Relaxed) {
         SUPER_JUMP_ARC_START_MS.store(0, Ordering::Relaxed);
         SUPER_JUMP_PREV_PED.store(0, Ordering::Relaxed);
@@ -9927,7 +9927,7 @@ fn step_super_jump(base: u64, rvas: &RvaTable, menu_open: bool) {
         }
     }
 
-    if menu_open {
+    if input_captured {
         SUPER_JUMP_PREV_BTN.store(false, Ordering::Relaxed);
         return;
     }
@@ -10170,7 +10170,7 @@ fn step_first_person_and_detached_cam(
     loops: u64,
     loops_ex: u64,
     tick: u64,
-    menu_open: bool,
+    input_captured: bool,
 ) {
     let want_fp = (loops_ex & LOOP_EX_FIRST_PERSON) != 0;
     let want_detached = (loops_ex & LOOP_EX_DETACHED_CAM) != 0;
@@ -10205,7 +10205,7 @@ fn step_first_person_and_detached_cam(
         } else {
             trainer::read_camera_mat34(base, rvas).map(|(r, f, _, _)| (r, f))
         };
-        if !menu_open
+        if !input_captured
             && let Some((right, fwd)) = cam_basis
         {
             let mut speed = 0.55 * f32::from_bits(NOCLIP_SPEED_BITS.load(Ordering::Relaxed));
@@ -10266,7 +10266,7 @@ fn step_extra_powers_and_photo_freeze(
     rvas: &RvaTable,
     loops_ex: u64,
     tick: u64,
-    menu_open: bool,
+    input_captured: bool,
 ) {
     let prof = loop_profile_enabled();
 
@@ -10554,7 +10554,7 @@ fn step_extra_powers_and_photo_freeze(
         || (NPC_ANIMAL_ATTACK_HOTKEY.load(Ordering::Relaxed)
             && IS_ANIMAL_PLAYER.load(Ordering::Relaxed))
     {
-        step_transformed_melee_burst(base, rvas, menu_open);
+        step_transformed_melee_burst(base, rvas, input_captured);
     }
     if REVEAL_FULL_MAP_ON.load(Ordering::Relaxed) && tick % 120 == 0 {
         step_reveal_full_map_watchdog(base, rvas);
@@ -10592,13 +10592,13 @@ fn step_extra_powers_and_photo_freeze(
     step_spawn_paint_settle(base, rvas);
     step_pending_saved_veh_apply(base, rvas);
     step_customize_rescan(base, rvas);
-    step_ghost_vehicle_preview(base, rvas, menu_open);
+    step_ghost_vehicle_preview(base, rvas, BRIDGE.menu_open.load(Ordering::Relaxed));
     step_auto_sync_active_metaped_type(base, rvas, tick);
     step_post_equip_fit_rebind(base, rvas, tick);
     step_post_equip_cleanup(base, rvas, tick);
     step_no_nude_guard_watchdog(base, rvas, tick);
     step_post_equip_hair_guard(base, rvas);
-    step_wardrobe_live_preview(base, rvas, menu_open);
+    step_wardrobe_live_preview(base, rvas, BRIDGE.menu_open.load(Ordering::Relaxed));
     step_dolly_camera();
     step_goofy_systems(base, rvas, tick, loops_ex);
     if WAVE_SURVIVAL_ACTIVE.load(Ordering::Relaxed) && tick % 25 == 0 {
@@ -10647,7 +10647,7 @@ fn step_extra_powers_and_photo_freeze(
     if want_no_flight_cap != FLIGHT_HEIGHT_PATCHED.load(Ordering::Relaxed) {
         apply_set_no_flight_height_limit(base, rvas, want_no_flight_cap);
     }
-    step_iron_man_mode(base, rvas, loops_ex, tick, menu_open);
+    step_iron_man_mode(base, rvas, loops_ex, tick, input_captured);
     // Startup Preset Save-Load / Protagonist-Switch Ped Watcher (`< 10 ns` at 2 Hz when preset active).
     if PRESET_WATCH_PED_SWAP.load(Ordering::Relaxed) && tick % 30 == 0 {
         if let Some(live_ped) = read_local_ped(base, rvas) {
@@ -10763,6 +10763,7 @@ fn step_extra_powers_and_photo_freeze(
     // `LIVE_PLAYER_READY` confirms the world & player ped are initialized (4 Hz while menu open,
     // 1 Hz piggybacking on `tick % 60 == 19` while closed), with `create = 0` so F4/Present/boot
     // NEVER touch RAGE9 TLS or read uninitialized loading-screen component slots!
+    let menu_open = BRIDGE.menu_open.load(Ordering::Relaxed);
     if LIVE_PLAYER_READY.load(Ordering::Acquire) && ((menu_open && tick % 15 == 0) || tick % 60 == 19)
     {
         let hp = read_local_ped(base, rvas)
@@ -10792,7 +10793,7 @@ fn step_extra_powers_and_photo_freeze(
         }
     }
 
-    if menu_open {
+    if input_captured {
         release_gravity_gun_target();
         return;
     }
@@ -10814,7 +10815,7 @@ fn step_extra_powers_and_photo_freeze(
         step_bird_flight_boost(base, rvas);
     }
     if IS_ANIMAL_PLAYER.load(Ordering::Relaxed) {
-        step_animal_locomotion(base, rvas, tick, menu_open);
+        step_animal_locomotion(base, rvas, tick, input_captured);
     }
     if ANIMAL_JUMP_ON.load(Ordering::Relaxed) && IS_ANIMAL_PLAYER.load(Ordering::Relaxed) {
         step_animal_jump_hotkey(base, rvas, bird_boost_holding_jump);
@@ -13465,7 +13466,7 @@ fn apply_iron_man_repulsor_blast(base: u64, rvas: &RvaTable) {
     }
 }
 
-fn step_iron_man_mode(base: u64, rvas: &RvaTable, loops_ex: u64, tick: u64, menu_open: bool) {
+fn step_iron_man_mode(base: u64, rvas: &RvaTable, loops_ex: u64, tick: u64, input_captured: bool) {
     let want = (loops_ex & LOOP_EX_IRON_MAN) != 0;
     if !want {
         if IRON_MAN_WAS_ACTIVE.swap(false, Ordering::AcqRel) {
@@ -13499,9 +13500,9 @@ fn step_iron_man_mode(base: u64, rvas: &RvaTable, loops_ex: u64, tick: u64, menu
     // Keep Ctrl+F11 reserved for M0/larp/VISE; plain F11 or LB+RB toggles Iron Man Flight.
     let toggle_held = (key_down(0x7A) && !key_down(0x11)) || (pad_btn(PAD_LB) && pad_btn(PAD_RB));
     let rep_held = key_down(0x04) || pad_btn(PAD_R3);
-    if menu_open || read_current_vehicle(base, rvas).is_some() || IS_ANIMAL_PLAYER.load(Ordering::Relaxed)
+    if input_captured || read_current_vehicle(base, rvas).is_some() || IS_ANIMAL_PLAYER.load(Ordering::Relaxed)
     {
-        if !menu_open {
+        if !input_captured {
             IRON_MAN_FLIGHT_ACTIVE.store(false, Ordering::Release);
         }
         IRON_MAN_FLIGHT_PREV_MS.store(0, Ordering::Relaxed);
@@ -28920,7 +28921,7 @@ fn spawn_placed_prop_ex(
 }
 
 /// Runs all active Schema v11.0 extended continuous loops cleanly on the main simulation thread!
-fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_open: bool) {
+fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, input_captured: bool) {
     // 1. Live Camera FOV Lock: when the lock-free post-camera hook (`CAM_FOV_ADDR`) is active,
     //    `cam_fov_deg` is already injected every frame right before projection; only sync secondary
     //    director/manager/render-frame copies every 6 ticks (~10 Hz) to cut VirtualQuery churn 6x!
@@ -28938,7 +28939,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
     }
 
     // 2. Breathe Fire (classic Menyoo): breathes flame jets ahead while holding F or Xbox RB!
-    if (ex & LOOP_EX_BREATHE_FIRE) != 0 && !menu_open && tick % 6 == 0 && input_breathe_fire_held()
+    if (ex & LOOP_EX_BREATHE_FIRE) != 0 && !input_captured && tick % 6 == 0 && input_breathe_fire_held()
         && let Some(ped) = read_local_ped(base, rvas)
         && let Some((_, pfwd, _, ppos)) = trainer::read_entity_basis_and_pos(ped, rvas)
     {
@@ -29012,7 +29013,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
     }
 
     // 5. Parachute Glide Mode: smooth controlled glide descent while airborne!
-    if (ex & LOOP_EX_PARACHUTE_GLIDE) != 0 && !menu_open && read_current_vehicle(base, rvas).is_none()
+    if (ex & LOOP_EX_PARACHUTE_GLIDE) != 0 && !input_captured && read_current_vehicle(base, rvas).is_none()
         && let Some(ped) = read_local_ped(base, rvas)
         && let Some((_, fwd, _, pos)) = trainer::read_entity_basis_and_pos(ped, rvas)
         && pos[2] > 20.0
@@ -29033,7 +29034,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
         set_ped_config_flag(base, rvas, ped, 211, false); // PCF_DrownsInWater
         set_ped_config_flag(base, rvas, ped, 213, false); // PCF_DrownsInSinkingVehicle
         apply_ped_replenish_stamina_only(base, rvas);
-        if !menu_open && input_forward_on_foot()
+        if !input_captured && input_forward_on_foot()
             && let Some((_, fwd, _, pos)) = trainer::read_entity_basis_and_pos(ped, rvas)
             && pos[2] <= 0.8
         {
@@ -29080,7 +29081,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
         {
             let seat = [mpos[0] + up[0] * 1.15, mpos[1] + up[1] * 1.15, mpos[2] + up[2] * 1.15];
             let _ = teleport_entity_native(base, rvas, ped, seat, Some((right, fwd)), true);
-            if !menu_open && input_forward_on_foot() {
+            if !input_captured && input_forward_on_foot() {
                 let dir = trainer::read_camera_mat34(base, rvas)
                     .map(|(_, cf, _, _)| cf)
                     .unwrap_or(fwd);
@@ -29127,7 +29128,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
     }
 
     // 12. Vehicle Slipstream Draft Boost (surges forward when drafting closely behind traffic!)
-    if (ex & LOOP_EX_VEH_SLIPSTREAM) != 0 && !menu_open && input_accel_held() && tick % 3 == 0
+    if (ex & LOOP_EX_VEH_SLIPSTREAM) != 0 && !input_captured && input_accel_held() && tick % 3 == 0
         && let Some(veh) = read_current_vehicle(base, rvas)
         && let Some((_, fwd, _, vpos)) = trainer::read_entity_basis_and_pos(veh, rvas)
     {
@@ -29139,7 +29140,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
     }
 
     // 13. Triggerbot (Auto-Strike when aiming RMB / LT at any hostile ped under crosshair!)
-    if (ex & LOOP_EX_TRIGGERBOT) != 0 && !menu_open && input_aim_held() && tick % 4 == 0
+    if (ex & LOOP_EX_TRIGGERBOT) != 0 && !input_captured && input_aim_held() && tick % 4 == 0
         && read_current_vehicle(base, rvas).is_none()
         && let Some(ped) = read_local_ped(base, rvas)
         && let Some((_, ray_dir, _, ray_origin)) = trainer::read_camera_mat34(base, rvas)
@@ -29157,7 +29158,7 @@ fn step_extended_loops_v11(base: u64, rvas: &RvaTable, ex: u64, tick: u64, menu_
     }
 
     // 14. Tranquilizer / Non-Lethal Knockout Rounds (LMB / RT knocks out & freezes aimed ped!)
-    if (ex & LOOP_EX_TRANQ_ROUNDS) != 0 && !menu_open && input_fire_held() && tick % 6 == 0
+    if (ex & LOOP_EX_TRANQ_ROUNDS) != 0 && !input_captured && input_fire_held() && tick % 6 == 0
         && read_current_vehicle(base, rvas).is_none()
         && let Some(ped) = read_local_ped(base, rvas)
         && let Some((_, ray_dir, _, ray_origin)) = trainer::read_camera_mat34(base, rvas)
@@ -47624,7 +47625,7 @@ fn apply_transformed_melee_attack(base: u64, rvas: &RvaTable) {
     ACTIVE_MELEE_BURST_TICKS.store(45, Ordering::Release);
 }
 
-fn step_transformed_melee_burst(base: u64, rvas: &RvaTable, menu_open: bool) {
+fn step_transformed_melee_burst(base: u64, rvas: &RvaTable, input_captured: bool) {
     let rem = ACTIVE_MELEE_BURST_TICKS.load(Ordering::Relaxed);
     if rem > 0 {
         let next = rem - 1;
@@ -47638,10 +47639,10 @@ fn step_transformed_melee_burst(base: u64, rvas: &RvaTable, menu_open: bool) {
         // Never cancel an animal bite just because the player holds W / Left Stick forward while chasing!
         let user_cancel = if is_animal {
             rem < 35
-                && !menu_open
+                && !input_captured
                 && (input_jump_held() || key_down(0x53) || pad_stick_axes().1 < -0.45)
         } else {
-            rem < 35 && !menu_open && input_moving_on_foot()
+            rem < 35 && !input_captured && input_moving_on_foot()
         };
         if next == 0 || tgt_dead || local_invalid || user_cancel {
             if tgt > 0x10000
@@ -47728,7 +47729,7 @@ fn step_transformed_melee_burst(base: u64, rvas: &RvaTable, menu_open: bool) {
         }
     }
 
-    if !NPC_ANIMAL_ATTACK_HOTKEY.load(Ordering::Relaxed) || menu_open {
+    if !NPC_ANIMAL_ATTACK_HOTKEY.load(Ordering::Relaxed) || input_captured {
         PREV_MELEE_KEY_DOWN.store(false, Ordering::Relaxed);
         return;
     }

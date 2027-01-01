@@ -2497,7 +2497,7 @@ pub const ALL_SETTINGS: &[SettingSpec] = &[
         label: "In-Game Overlay Mouse Navigation",
         badge: "UX",
         kind: ControlKind::Toggle,
-        desc: "Allows clicking, hovering, and scrolling directly inside the in-game [Insert] and [F4] menus.",
+        desc: "Lets the mouse drive the in-game [Insert] and [F4] menus instead of the game. Keep it OFF to play normally with the menu open.",
         fps_impact: "None",
         vram_delta: "0 GB",
     },

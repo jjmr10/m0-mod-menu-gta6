@@ -1127,9 +1127,14 @@ pub fn is_loop_ex(bit: u64) -> bool {
     (hook::active_loop_mask_ex() & bit) != 0
 }
 
+/// Publishes whether the menu is open and whether it also captures gameplay input.
+/// With `input_captured = false`, movement and combat mods keep working behind the menu.
 #[inline]
-pub fn sync_menu_open(open: bool) {
+pub fn sync_menu_state(open: bool, input_captured: bool) {
     menu::BRIDGE.menu_open.store(open, Ordering::Relaxed);
+    menu::BRIDGE
+        .input_captured
+        .store(input_captured, Ordering::Relaxed);
 }
 
 #[inline]

@@ -1015,7 +1015,7 @@ impl BoostRenderer {
                     let t_idx = (state.active_subtab() as usize).min(tabs.len().saturating_sub(1));
                     let t_lbl = i18n::tr(lang, tabs[t_idx]);
                     root_crumb_owned = format!(
-                        "M0 TRAINER  ›  {}  •  [Q/E] TABS",
+                        "M0 TRAINER  ›  {}  •  [Num 7/9] TABS",
                         t_lbl.as_ref().to_ascii_uppercase()
                     );
                     &root_crumb_owned
@@ -1522,78 +1522,78 @@ impl BoostRenderer {
             match lang {
                 Language::Turkish if has_tabs => [
                     (tr_k, "Trainer"),
-                    ("←→ Q/E", "Sekme"),
-                    ("↑↓", "Gez"),
-                    ("RMB", "Geri"),
+                    ("Num 7/9", "Sekme"),
+                    ("Num 8/2", "Gez"),
+                    ("Num 0", "Geri"),
                 ],
                 Language::Turkish => [
                     (tr_k, "Trainer"),
-                    (if wp_k == "Off" { "Enter" } else { wp_k }, if wp_k == "Off" { "Seç" } else { "WP" }),
-                    ("↑↓", "Gez"),
-                    ("RMB", "Geri"),
+                    (if wp_k == "Off" { "Num 5" } else { wp_k }, if wp_k == "Off" { "Seç" } else { "WP" }),
+                    ("Num 8/2", "Gez"),
+                    ("Num 0", "Geri"),
                 ],
                 Language::Chinese if has_tabs => [
                     (tr_k, "修改器"),
-                    ("←→ Q/E", "标签"),
-                    ("↑↓", "导航"),
-                    ("右键", "返回"),
+                    ("Num 7/9", "标签"),
+                    ("Num 8/2", "导航"),
+                    ("Num 0", "返回"),
                 ],
                 Language::Chinese => [
                     (tr_k, "修改器"),
-                    (if wp_k == "Off" { "Enter" } else { wp_k }, if wp_k == "Off" { "选择" } else { "传送" }),
-                    ("↑↓", "导航"),
-                    ("右键", "返回"),
+                    (if wp_k == "Off" { "Num 5" } else { wp_k }, if wp_k == "Off" { "选择" } else { "传送" }),
+                    ("Num 8/2", "导航"),
+                    ("Num 0", "返回"),
                 ],
                 Language::English if has_tabs => [
                     (tr_k, "Trainer"),
-                    ("←→ Q/E", "Tabs"),
-                    ("↑↓", "Nav"),
-                    ("RMB", "Back"),
+                    ("Num 7/9", "Tabs"),
+                    ("Num 8/2", "Nav"),
+                    ("Num 0", "Back"),
                 ],
                 Language::English => [
                     (tr_k, "Trainer"),
-                    (if wp_k == "Off" { "Enter" } else { wp_k }, if wp_k == "Off" { "Select" } else { "WP" }),
-                    ("↑↓", "Nav"),
-                    ("RMB", "Back"),
+                    (if wp_k == "Off" { "Num 5" } else { wp_k }, if wp_k == "Off" { "Select" } else { "WP" }),
+                    ("Num 8/2", "Nav"),
+                    ("Num 0", "Back"),
                 ],
             }
         } else {
             match lang {
                 Language::Turkish if has_tabs => [
                     (open_k, "Boost"),
-                    ("←→ Q/E", "Sekme"),
-                    ("Tab", "Geçiş"),
-                    ("RMB", "Geri"),
+                    ("Num 7/9", "Sekme"),
+                    ("Num .", "Geçiş"),
+                    ("Num 0", "Geri"),
                 ],
                 Language::Turkish => [
                     (open_k, "Boost"),
                     (tr_k, "Trainer"),
-                    ("Tab", "Geçiş"),
-                    ("RMB", "Geri"),
+                    ("Num .", "Geçiş"),
+                    ("Num 0", "Geri"),
                 ],
                 Language::Chinese if has_tabs => [
                     (open_k, "加速"),
-                    ("←→ Q/E", "标签"),
-                    ("Tab", "切换"),
-                    ("右键", "返回"),
+                    ("Num 7/9", "标签"),
+                    ("Num .", "切换"),
+                    ("Num 0", "返回"),
                 ],
                 Language::Chinese => [
                     (open_k, "加速"),
                     (tr_k, "修改器"),
-                    ("Tab", "切换"),
-                    ("右键", "返回"),
+                    ("Num .", "切换"),
+                    ("Num 0", "返回"),
                 ],
                 Language::English if has_tabs => [
                     (open_k, "Boost"),
-                    ("←→ Q/E", "Tabs"),
-                    ("Tab", "Switch"),
-                    ("RMB", "Back"),
+                    ("Num 7/9", "Tabs"),
+                    ("Num .", "Switch"),
+                    ("Num 0", "Back"),
                 ],
                 Language::English => [
                     (open_k, "Boost"),
                     (tr_k, "Trainer"),
-                    ("Tab", "Switch"),
-                    ("RMB", "Back"),
+                    ("Num .", "Switch"),
+                    ("Num 0", "Back"),
                 ],
             }
         };
@@ -2291,7 +2291,7 @@ impl BoostRenderer {
             let live_txt = match wc.live_preview_state {
                 2 => i18n::tr(lang, "LIVE 3D PREVIEW ACTIVE ON PED"),
                 1 => i18n::tr(lang, "LIVE 3D TRY-ON READY (HOVER)"),
-                _ => i18n::tr(lang, "LIVE 3D TRY-ON OFF (ENTER TO EQUIP)"),
+                _ => i18n::tr(lang, "LIVE 3D TRY-ON OFF (NUM 5 TO EQUIP)"),
             };
             self.draw_text_clipped(
                 info_x + 17,

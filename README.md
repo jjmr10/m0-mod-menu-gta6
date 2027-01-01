@@ -163,14 +163,16 @@ All three main hotkeys can be customized in **`M0-Mod-Menu-Larp.exe`** (click-to
 | --- | --- |
 | **`Insert`** *(customizable)* | Open / Close **M0 Mod Menu** (Boost & Auto-Tune) |
 | **`F4`** *(customizable)* | Open / Close **Built-In GTA VI Trainer & Protagonist Swap** |
-| **`Tab`** | Switch live between **Boost** and **Trainer** tabs |
+| **`Num .`** | Switch live between **Boost** and **Trainer** tabs |
 | **`F6`** *(customizable / Off)* | Instant **Teleport to Waypoint** (works even when menu is closed) |
 | **`Ctrl + Insert`** | Toggle Telemetry HUD on/off |
 | **`Alt + Insert`** | Cycle Smart Performance Presets |
 | **`Shift + Insert`** | Toggle optional DLSS 5 Neural Engine *(if installed in `Larp\M0ModMenu\neural\`)* |
-| **Mouse** | Full hover, Left-Click select/adjust, Right-Click back, Scroll Wheel *(zero camera spin!)* |
-| **Keyboard** | Arrow keys / Numpad `8/2/4/6/5/0`, `Enter`, `Backspace` / `Esc`, `PgUp` / `PgDn`, `Q` / `E` & Left/Right inner-tab switching |
+| **Mouse** | Stays in the game by default. Turn on **Mouse Navigation** (**HUD, Hotkeys & Themes**) to drive the menu with hover, Left-Click select/adjust, Right-Click back and Scroll Wheel |
+| **Numpad** *(NumLock ON)* | `8` / `2` move • `4` / `6` adjust value or change tab • `5` select • `0` back • `7` / `9` inner tabs • `1` / `3` page up / down |
 | **Gamepad (Xbox + DualShock 4 / DualSense)** | Fully customizable in Launcher Keybinds & in-game (**HUD, Hotkeys & Themes**): default **`LB/L1 + D-Right`** menu • **`LB/L1 + D-Up`** trainer • **`LB/L1 + D-Left`** waypoint • `LB/L1`/`RB/R1` tabs • D-Pad navigate • `A/Cross` select • `B/Circle` back (native Sony USB/Bluetooth HID + XInput) |
+
+> **Play with the menu open:** only the numpad belongs to the menu, so every other key and the mouse keep controlling the game. Closing and reopening the menu resumes the same page and row during the session. With `Shift` held, Windows turns numpad digits into arrow keys, so release it to navigate. A gamepad still controls only the menu while it is open.
 
 > **Zero Hotkey Collisions:** Reserves `F5` (Protagonist Swap), `F7`–`F10` (Larp native controls & settings) cleanly.
 
