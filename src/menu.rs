@@ -837,6 +837,27 @@ pub struct BoostMenuState {
     /// Latest canvas pointer coordinates for wheel fine-adjustment & hover cues.
     pub last_mouse_cx: i32,
     pub last_mouse_cy: i32,
+    /// Last position of each mode, saved on leaving it and restored on returning to it.
+    boost_view: SavedView,
+    trainer_view: SavedView,
+}
+
+/// Navigation position of one mode (Boost or Trainer), kept while that mode is not on screen.
+#[derive(Clone, Debug)]
+struct SavedView {
+    submenu: SubmenuId,
+    stack: Vec<(SubmenuId, usize)>,
+    cursor: usize,
+}
+
+impl SavedView {
+    fn root(submenu: SubmenuId) -> Self {
+        Self {
+            submenu,
+            stack: Vec::new(),
+            cursor: 0,
+        }
+    }
 }
 
 impl BoostMenuState {
@@ -914,6 +935,8 @@ impl BoostMenuState {
             dragging_slider_idx: None,
             last_mouse_cx: -1,
             last_mouse_cy: -1,
+            boost_view: SavedView::root(SubmenuId::Main),
+            trainer_view: SavedView::root(SubmenuId::TrainerHome),
         };
         st.rebuild_items();
         st
@@ -992,6 +1015,31 @@ impl BoostMenuState {
         self.dirty_ui = true;
     }
 
+    /// Saves the position of the mode on screen and restores the last one of the other mode.
+    fn show_mode(&mut self, to_trainer: bool) {
+        if self.submenu.is_trainer() == to_trainer {
+            return;
+        }
+        let current = SavedView {
+            submenu: self.submenu,
+            stack: std::mem::take(&mut self.stack),
+            cursor: self.cursor,
+        };
+        let restored = if to_trainer {
+            self.boost_view = current;
+            self.trainer_view.clone()
+        } else {
+            self.trainer_view = current;
+            self.boost_view.clone()
+        };
+
+        self.submenu = restored.submenu;
+        self.stack = restored.stack;
+        self.cursor = restored.cursor;
+        self.dragging_slider_idx = None;
+    }
+
+    /// Opens or closes the Boost menu, resuming at the page and row where it was left.
     pub fn toggle_open(&mut self) {
         if self.cfg.mod_menu_only {
             return;
@@ -1002,11 +1050,7 @@ impl BoostMenuState {
         }
         self.open = !self.open;
         if self.open {
-            if self.submenu.is_trainer() {
-                self.submenu = SubmenuId::Main;
-                self.stack.clear();
-                self.cursor = 0;
-            }
+            self.show_mode(false);
             injector::invalidate_fg_cache();
             self.refresh_slot_flags();
             self.rebuild_items();
@@ -1019,6 +1063,7 @@ impl BoostMenuState {
         self.dirty_ui = true;
     }
 
+    /// Opens or closes the Trainer, resuming at the page and row where it was left.
     pub fn toggle_trainer(&mut self) {
         if self.open && self.submenu.is_trainer() {
             self.open = false;
@@ -1030,14 +1075,14 @@ impl BoostMenuState {
             return;
         }
         self.open = true;
-        self.stack.clear();
-        self.submenu = SubmenuId::TrainerHome;
-        self.cursor = 0;
+        self.show_mode(true);
         m0_trainer_engine::poll_telemetry_if_due();
         self.rebuild_items();
         self.dirty_ui = true;
     }
 
+    /// Switches between Boost and Trainer, resuming each one where it was left.
+    /// Selecting the mode already on screen returns to its home page.
     pub fn switch_mode_tab(&mut self, to_trainer: bool) {
         if self.cfg.mod_menu_only && !to_trainer {
             return;
@@ -1057,15 +1102,12 @@ impl BoostMenuState {
             }
             return;
         }
-        self.stack.clear();
-        self.submenu = if to_trainer {
+        self.show_mode(to_trainer);
+        if to_trainer {
             m0_trainer_engine::poll_telemetry_if_due();
-            SubmenuId::TrainerHome
         } else {
             self.refresh_slot_flags();
-            SubmenuId::Main
-        };
-        self.cursor = 0;
+        }
         self.rebuild_items();
         self.dirty_ui = true;
     }
@@ -7697,6 +7739,53 @@ mod tests {
         menu.cursor = 1;
         let _ = menu.activate(0);
         assert_eq!(menu.cfg.active_profile, ActiveProfile::Custom);
+    }
+
+    #[test]
+    fn reopening_the_menu_resumes_page_row_and_back_stack() {
+        let hw = HardwareProfile::default();
+        let cfg = BoostConfig::for_hardware(&hw);
+        let mut menu = BoostMenuState::new(cfg, hw);
+
+        // Trainer: leave a nested page with a non-default row selected.
+        menu.toggle_trainer();
+        menu.cursor = 0;
+        let _ = menu.activate(0);
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        menu.move_cursor(1);
+        menu.move_cursor(1);
+        let trainer_row = menu.cursor;
+        assert_ne!(trainer_row, 0);
+        menu.toggle_trainer();
+        assert!(!menu.open);
+
+        menu.toggle_trainer();
+        assert!(menu.open);
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        assert_eq!(menu.cursor, trainer_row);
+
+        // Boost keeps its own position, independent from the Trainer.
+        menu.switch_mode_tab(false);
+        assert_eq!(menu.submenu, SubmenuId::Main);
+        menu.cursor = 2;
+        let _ = menu.activate(0);
+        assert_eq!(menu.submenu, SubmenuId::LiveGovernor);
+        menu.toggle_open();
+        assert!(!menu.open);
+
+        menu.toggle_trainer();
+        assert_eq!(menu.submenu, SubmenuId::TrainerPlayer);
+        assert_eq!(menu.cursor, trainer_row);
+        menu.toggle_trainer();
+        menu.toggle_open();
+        assert_eq!(menu.submenu, SubmenuId::LiveGovernor);
+
+        // The back stack survives too: one step returns to the parent, the next one closes.
+        menu.go_back();
+        assert_eq!(menu.submenu, SubmenuId::Main);
+        assert!(menu.open);
+        menu.go_back();
+        assert!(!menu.open);
     }
 
     #[test]
