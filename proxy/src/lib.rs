@@ -2733,35 +2733,45 @@ fn install_hwnd_subclass(hwnd: HWND) {
     }
 }
 
-fn is_menu_nav_vk(vk: u32) -> bool {
-    let wp = m0_mod_menu::waypoint_key_vk();
-    (!m0_mod_menu::is_mod_menu_only() && vk == m0_mod_menu::open_key_vk())
-        || vk == m0_mod_menu::trainer_key_vk()
-        || (wp != 0 && vk == wp)
-        || matches!(
-            vk,
-            0x09 | 0x21
-                | 0x22
-                | 0x23
-                | 0x24
-                | 0x25
-                | 0x26
-                | 0x27
-                | 0x28
-                | 0x0D
-                | 0x08
-                | 0x1B
-                | 0x45
-                | 0x51
-                | 0x60
-                | 0x62
-                | 0x64
-                | 0x65
-                | 0x66
-                | 0x68
-                | 0xDB
-                | 0xDD
+/// Returns `true` when a `WM_CHAR` comes from a numpad digit or `.` (by hardware scan code),
+/// so those characters stay in the menu while regular typing reaches the game.
+fn is_numpad_char(lparam: LPARAM) -> bool {
+    let scan_code = (lparam >> 16) & 0xFF;
+    let is_extended = (lparam & (1 << 24)) != 0;
+    !is_extended && matches!(scan_code, 0x47..=0x49 | 0x4B..=0x4D | 0x4F..=0x53)
+}
+
+/// Copies the raw input event of a `WM_INPUT` message without consuming it.
+fn read_raw_input(lparam: LPARAM) -> Option<windows_sys::Win32::UI::Input::RAWINPUT> {
+    use windows_sys::Win32::UI::Input::{
+        GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTHEADER, RID_INPUT,
+    };
+    let mut raw: RAWINPUT = unsafe { std::mem::zeroed() };
+    let mut sz = std::mem::size_of::<RAWINPUT>() as u32;
+    let hdr_sz = std::mem::size_of::<RAWINPUTHEADER>() as u32;
+    let got = unsafe {
+        GetRawInputData(
+            lparam as HRAWINPUT,
+            RID_INPUT,
+            (&mut raw as *mut RAWINPUT).cast(),
+            &mut sz,
+            hdr_sz,
         )
+    };
+    (got != u32::MAX && got >= hdr_sz).then_some(raw)
+}
+
+/// Returns `true` when a raw input event belongs to the open menu: the numpad keys, or the
+/// mouse while it is captured.
+fn is_raw_input_for_menu(raw: &windows_sys::Win32::UI::Input::RAWINPUT) -> bool {
+    use windows_sys::Win32::UI::Input::{RIM_TYPEKEYBOARD, RIM_TYPEMOUSE};
+    match raw.header.dwType {
+        RIM_TYPEMOUSE => m0_mod_menu::is_mouse_captured(),
+        RIM_TYPEKEYBOARD => {
+            m0_mod_menu::should_block_game_vk(unsafe { raw.data.keyboard.VKey } as u32)
+        }
+        _ => false,
+    }
 }
 
 static MOUSE_CONSUMED_L: AtomicBool = AtomicBool::new(false);
@@ -2846,8 +2856,9 @@ fn release_cursor_state_on_focus_loss() {
     }
 }
 
-fn sync_larp_cursor_for_menu(hwnd: HWND, menu_open: bool) {
-    if menu_open {
+/// Frees the cursor while the menu captures the mouse and returns it to the game afterwards.
+fn sync_larp_cursor_for_menu(hwnd: HWND, mouse_captured: bool) {
+    if mouse_captured {
         if !CURSOR_RELEASED_BY_BOOST.swap(true, Ordering::AcqRel) {
             unsafe {
                 let mut cnt = ShowCursor(1);
@@ -2863,7 +2874,7 @@ fn sync_larp_cursor_for_menu(hwnd: HWND, menu_open: bool) {
                     let _ = ShowCursor(0);
                     CURSOR_WAS_HIDDEN.store(false, Ordering::Relaxed);
                 }
-                // Always unclip cursor while M0 menu is open so mouse navigation works even
+                // Always unclip cursor while the M0 menu captures it so mouse navigation works even
                 // when the host clips the cursor without decrementing ShowCursor below 0.
                 let _ = ClipCursor(std::ptr::null());
             }
@@ -3032,7 +3043,8 @@ fn subclassed_wndproc_intercept(
         return None;
     }
     let menu_open = m0_mod_menu::is_menu_open();
-    sync_larp_cursor_for_menu(hwnd, menu_open);
+    let mouse_captured = m0_mod_menu::is_mouse_captured();
+    sync_larp_cursor_for_menu(hwnd, mouse_captured);
 
     if msg == WM_LBUTTONUP {
         m0_mod_menu::on_canvas_mouse_up();
@@ -3073,7 +3085,7 @@ fn subclassed_wndproc_intercept(
     if !mod_only && msg == WM_SYSCHAR && is_vk_swallowed(open_vk) {
         return Some(0);
     }
-    // Swallow nav/gameplay keys even during the 300ms post-close release latch while preserving Alt+F4 and Alt+Tab.
+    // Swallow menu numpad keys even during the 300ms post-close release latch while preserving Alt+F4 and Alt+Tab.
     if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN)
         && !(msg == WM_SYSKEYDOWN
             && (wvk == trainer_vk || (wp_vk != 0 && wvk == wp_vk) || wvk == 0x73 || wvk == 0x09))
@@ -3086,48 +3098,39 @@ fn subclassed_wndproc_intercept(
         return Some(0);
     }
 
-    if !menu_open
+    if !mouse_captured
         && msg == WM_INPUT
         && !m0_mod_menu::is_mod_menu_only()
         && m0_mod_menu::is_rs_anti_blur_enabled()
+        && let Some(raw) = read_raw_input(lparam)
+        && raw.header.dwType == windows_sys::Win32::UI::Input::RIM_TYPEMOUSE
     {
         // Sample raw mouse delta (non-destructively) for Motion-Adaptive Luma RCAS camera anti-blur.
-        use windows_sys::Win32::UI::Input::{
-            GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTHEADER, RID_INPUT, RIM_TYPEMOUSE,
-        };
-        let mut raw: RAWINPUT = unsafe { std::mem::zeroed() };
-        let mut sz = std::mem::size_of::<RAWINPUT>() as u32;
-        let hdr_sz = std::mem::size_of::<RAWINPUTHEADER>() as u32;
-        let got = unsafe {
-            GetRawInputData(
-                lparam as HRAWINPUT,
-                RID_INPUT,
-                (&mut raw as *mut RAWINPUT).cast(),
-                &mut sz,
-                hdr_sz,
-            )
-        };
-        if got != u32::MAX && got >= hdr_sz && raw.header.dwType == RIM_TYPEMOUSE {
-            let mouse = unsafe { raw.data.mouse };
-            if mouse.lLastX != 0 || mouse.lLastY != 0 {
-                m0_mod_menu::report_mouse_camera_delta(mouse.lLastX, mouse.lLastY);
-            }
+        let mouse = unsafe { raw.data.mouse };
+        if mouse.lLastX != 0 || mouse.lLastY != 0 {
+            m0_mod_menu::report_mouse_camera_delta(mouse.lLastX, mouse.lLastY);
         }
     }
 
-    if !menu_open && msg == WM_MOUSEWHEEL {
+    if !mouse_captured && msg == WM_MOUSEWHEEL {
         let delta = ((wparam >> 16) as u16) as i16 as i32;
         if m0_mod_menu::try_consume_telekinesis_wheel(delta) {
             return Some(0);
         }
     }
 
-    if m0_mod_menu::is_menu_open() {
-        // Block Larp's Raw Input mouse camera look while Boost menu is open, calling
-        // DefWindowProcW per MSDN so Windows always frees the HRAWINPUT kernel buffer cleanly!
-        if msg == WM_INPUT {
+    if menu_open {
+        // Withhold only the raw events that belong to the menu, calling DefWindowProcW per MSDN
+        // so Windows always frees the HRAWINPUT kernel buffer cleanly!
+        if msg == WM_INPUT && read_raw_input(lparam).is_some_and(|raw| is_raw_input_for_menu(&raw)) {
             return Some(unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
         }
+        if matches!(msg, WM_CHAR | WM_SYSCHAR) && is_numpad_char(lparam) {
+            return Some(0);
+        }
+    }
+
+    if mouse_captured {
         if msg == WM_MOUSEWHEEL {
             let delta = ((wparam >> 16) as u16) as i16 as i32;
             m0_mod_menu::push_mouse_wheel(delta);
@@ -3156,19 +3159,6 @@ fn subclassed_wndproc_intercept(
         if matches!(msg, WM_MBUTTONDOWN | WM_MBUTTONUP | WM_XBUTTONDOWN | WM_XBUTTONUP) {
             return Some(0);
         }
-        if matches!(msg, WM_KEYDOWN | WM_SYSKEYDOWN) {
-            let vk = wparam as u32;
-            if is_menu_nav_vk(vk) {
-                let is_repeat = (lparam & (1 << 30)) != 0;
-                if !is_repeat || is_vk_swallowed(vk) {
-                    mark_vk_swallowed(vk);
-                }
-                return Some(0);
-            }
-        }
-        if matches!(msg, WM_CHAR | WM_SYSCHAR) {
-            return Some(0);
-        }
     }
     None
 }
@@ -3194,6 +3184,10 @@ static ORIG_SDL_GET_GAMEPAD_AXIS: AtomicUsize = AtomicUsize::new(0);
 static ORIG_SDL_GET_KEYBOARD_STATE: AtomicUsize = AtomicUsize::new(0);
 static SDL3_IAT_PATCHED: AtomicBool = AtomicBool::new(false);
 static ZERO_SDL_KEYS: [u8; 1024] = [0u8; 1024];
+/// Copy of the SDL keyboard state without the menu numpad keys, returned while the menu is open.
+static FILTERED_SDL_KEYS: [AtomicU8; 1024] = [const { AtomicU8::new(0) }; 1024];
+/// `SDL_SCANCODE_KP_1`..=`SDL_SCANCODE_KP_9`, `SDL_SCANCODE_KP_0` and `SDL_SCANCODE_KP_PERIOD`.
+const SDL_MENU_NUMPAD_SCANCODES: std::ops::RangeInclusive<usize> = 89..=99;
 static ORIG_CREATE_FILE_W: AtomicUsize = AtomicUsize::new(0);
 static ORIG_READ_FILE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_GET_OVERLAPPED_RESULT: AtomicUsize = AtomicUsize::new(0);
@@ -3421,7 +3415,7 @@ unsafe extern "system" fn hook_get_raw_input_data(
     {
         let raw = unsafe { &mut *(p_data as *mut RAWINPUT) };
         if raw.header.dwType == RIM_TYPEMOUSE
-            && m0_mod_menu::is_menu_open()
+            && m0_mod_menu::is_mouse_captured()
             && (res as usize)
                 >= std::mem::size_of::<RAWINPUTHEADER>() + std::mem::size_of::<RAWMOUSE>()
         {
@@ -3603,14 +3597,27 @@ unsafe extern "system" fn hook_sdl_get_keyboard_state(numkeys: *mut i32) -> *con
         return ZERO_SDL_KEYS.as_ptr();
     }
     let orig: SdlGetKeyboardStateFn = unsafe { std::mem::transmute(orig_ptr) };
-    let res = unsafe { orig(numkeys) };
-    if m0_mod_menu::should_block_sdl_keyboard() {
-        let len_ok = numkeys.is_null() || unsafe { *numkeys >= 0 && (*numkeys as usize) <= ZERO_SDL_KEYS.len() };
-        if len_ok {
-            return ZERO_SDL_KEYS.as_ptr();
+    let mut key_count = 0i32;
+    let res = unsafe { orig(&mut key_count) };
+    if !numkeys.is_null() {
+        unsafe {
+            *numkeys = key_count;
         }
     }
-    res
+
+    let len = usize::try_from(key_count).unwrap_or(0);
+    if res.is_null() || len > FILTERED_SDL_KEYS.len() || !m0_mod_menu::is_menu_numpad_active() {
+        return res;
+    }
+    for (scancode, slot) in FILTERED_SDL_KEYS.iter().enumerate().take(len) {
+        let pressed = if SDL_MENU_NUMPAD_SCANCODES.contains(&scancode) {
+            0
+        } else {
+            unsafe { *res.add(scancode) }
+        };
+        slot.store(pressed, Ordering::Relaxed);
+    }
+    FILTERED_SDL_KEYS.as_ptr().cast()
 }
 
 #[inline]
@@ -4229,6 +4236,16 @@ mod tests {
         compute_monotonic_deadline_ns, is_viable_game_swapchain_dims,
         should_patch_user32_iat_for_module, should_restore_game_cursor_clip,
     };
+
+    #[test]
+    fn numpad_chars_are_told_apart_from_the_number_row() {
+        let lparam = |scan_code: isize| scan_code << 16;
+        assert!(super::is_numpad_char(lparam(0x4C))); // Num 5
+        assert!(super::is_numpad_char(lparam(0x53))); // Num .
+        assert!(!super::is_numpad_char(lparam(0x06))); // 5 on the number row
+        assert!(!super::is_numpad_char(lparam(0x4E))); // Num + stays in the game
+        assert!(!super::is_numpad_char(lparam(0x53) | (1 << 24))); // Delete
+    }
 
     #[test]
     fn monotonic_fps_cap_deadline_avoids_drift_and_clamps_on_hitch() {

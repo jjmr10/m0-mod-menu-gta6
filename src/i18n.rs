@@ -102,7 +102,7 @@ pub fn submenu_breadcrumb(sub: SubmenuId, lang: Language) -> &'static str {
         Language::Turkish => {}
     }
     match sub {
-        SubmenuId::Main => "M0 BOOST ANA MENÜ  •  [TAB] TRAINER",
+        SubmenuId::Main => "M0 BOOST ANA MENÜ  •  [NUM .] TRAINER",
         SubmenuId::Presets => "OTO-AYAR, HAZIR PROFİLLER & SLOTLAR",
         SubmenuId::Dlss5Engine => "DLSS 5 SİNİR AĞI MOTORU",
         SubmenuId::LiveGovernor => "İŞLEMCİ & İŞ PARÇACIĞI YÖNETİCİSİ",
@@ -111,7 +111,7 @@ pub fn submenu_breadcrumb(sub: SubmenuId, lang: Language) -> &'static str {
         SubmenuId::VisualsQol => "GÖRSELLER & KONTROLLER",
         SubmenuId::HudThemes => "HUD, TEMALAR & DİL",
         SubmenuId::Diagnostics => "DONANIM & CANLI TANILAMA",
-        SubmenuId::TrainerHome => "M0 TRAINER ANA MENÜ  •  [TAB] BOOST",
+        SubmenuId::TrainerHome => "M0 TRAINER ANA MENÜ  •  [NUM .] BOOST",
         SubmenuId::TrainerPresets => "TRAINER AYARLARINI KAYDET, YÜKLE & OTO-UYGULA",
         SubmenuId::TrainerPlayer => "OYUNCU & SÜPER GÜÇLER",
         SubmenuId::TrainerProfile => "SUÇ PROFİLİ (MİZAÇ) & İLİŞKİ DURUMU",
@@ -244,14 +244,14 @@ pub fn footer_hint(
             if is_trainer {
                 if has_waypoint {
                     format!(
-                        "[{tr_k}] Trainer   •   [Tab] Boost   •   [{wp_k}] Waypoint   •   RClick: Back"
+                        "[{tr_k}] Trainer   •   [Num .] Boost   •   [{wp_k}] Waypoint   •   [Num 0] Back"
                     )
                 } else {
-                    format!("[{tr_k}] Trainer   •   [Tab] Boost   •   RClick: Back")
+                    format!("[{tr_k}] Trainer   •   [Num .] Boost   •   [Num 0] Back")
                 }
             } else {
                 format!(
-                    "[{open_k}] Boost   •   [{tr_k}] Trainer   •   [Tab] Switch   •   RClick: Back"
+                    "[{open_k}] Boost   •   [{tr_k}] Trainer   •   [Num .] Switch   •   [Num 0] Back"
                 )
             }
         }
@@ -259,14 +259,14 @@ pub fn footer_hint(
             if is_trainer {
                 if has_waypoint {
                     format!(
-                        "[{tr_k}] Trainer  •  [Tab] Boost  •  [{wp_k}] İşaret  •  Sağ Tık: Geri"
+                        "[{tr_k}] Trainer  •  [Num .] Boost  •  [{wp_k}] İşaret  •  [Num 0] Geri"
                     )
                 } else {
-                    format!("[{tr_k}] Trainer   •   [Tab] Boost   •   Sağ Tık: Geri")
+                    format!("[{tr_k}] Trainer   •   [Num .] Boost   •   [Num 0] Geri")
                 }
             } else {
                 format!(
-                    "[{open_k}] Boost   •   [{tr_k}] Trainer   •   [Tab] Geçiş   •   Sağ Tık: Geri"
+                    "[{open_k}] Boost   •   [{tr_k}] Trainer   •   [Num .] Geçiş   •   [Num 0] Geri"
                 )
             }
         }
@@ -274,14 +274,14 @@ pub fn footer_hint(
             if is_trainer {
                 if has_waypoint {
                     format!(
-                        "[{tr_k}] 修改器  •  [Tab] 加速  •  [{wp_k}] 传送  •  右键: 返回"
+                        "[{tr_k}] 修改器  •  [Num .] 加速  •  [{wp_k}] 传送  •  [Num 0] 返回"
                     )
                 } else {
-                    format!("[{tr_k}] 修改器   •   [Tab] 加速   •   右键: 返回")
+                    format!("[{tr_k}] 修改器   •   [Num .] 加速   •   [Num 0] 返回")
                 }
             } else {
                 format!(
-                    "[{open_k}] 加速   •   [{tr_k}] 修改器   •   [Tab] 切换   •   右键: 返回"
+                    "[{open_k}] 加速   •   [{tr_k}] 修改器   •   [Num .] 切换   •   [Num 0] 返回"
                 )
             }
         }
@@ -1014,8 +1014,8 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "Ctrl=HUD | Alt=Preset | Shift=DLSS 5" => "Ctrl=HUD | Alt=Profil | Shift=DLSS 5",
         "Combine with your Menu Hotkey for 1-press toggles." => "Tek tuşla geçiş için Menü Kısayolu ile birlikte bas.",
         "Mouse Navigation" => "Fare ile Gezinme",
-        "Hover, Left/Right click, Wheel — zero camera spin" => "Üzerine gel, Sol/Sağ tık, Tekerlek — kamera dönmez",
-        "Click Back pill or arrow halves to adjust values fast." => "Geri düğmesine veya değer oklarına tıklayarak hızlıca ayarla.",
+        "OFF: the game keeps the mouse | ON: the mouse drives the menu" => "KAPALI: fare oyunda kalır | AÇIK: fare menüyü yönetir",
+        "Keep it OFF to aim and look around with the menu open." => "Menü açıkken nişan almak ve etrafa bakmak için KAPALI tut.",
         "Reset Stutter Stats" => "Takılma İstatistiklerini Sıfırla",
         "Clears >50ms stutter and hitch counters" => ">50ms takılma ve gecikme sayaçlarını temizler",
         "Useful before a fresh driving test." => "Yeni bir sürüş testi öncesinde faydalıdır.",
@@ -1803,7 +1803,7 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "BODY FREAK-SHOW & VOICE" => "VÜCUT ŞOVU & SES",
         "Body Freak Preset" => "Vücut Şekli Hazır Ayarı",
         "Walk Style" => "Yürüyüş Tarzı",
-        "Vocalizer (Press Enter)" => "Ses Çıkar (Enter'a Bas)",
+        "Vocalizer (Press Num 5)" => "Ses Çıkar (Num 5'e Bas)",
         "Street Trash-Talk Chaos" => "Sokak Laf Atma Kaosu",
         "1-CLICK CURSED RIDE PRESETS" => "TEK TIKLANAN LANETLİ ARAÇLAR",
         "UNTAPPED CAR MAYHEM TOGGLES" => "ARAÇ KAOS MODLARI",
@@ -1910,14 +1910,14 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "Stack With Existing Clothes" => "Mevcut Kıyafetlerin Üstüne Ekle",
         "Catalog Page" => "Katalog Sayfası",
         "Cycle Color / Texture of Last Equipped Item" => "Son Giyilen Parçanın Rengini Değiştir",
-        "CLICK / ENTER TO EQUIP" => "GİYMEK İÇİN TIKLA / ENTER",
+        "CLICK / NUM 5 TO EQUIP" => "GİYMEK İÇİN TIKLA / NUM 5",
         "SAVED OUTFIT & BODY PRESETS" => "KAYITLI KOMBİN & VÜCUT AYARLARI",
         "Save Current Outfit & Body Preset" => "Mevcut Kombin & Vücudu Kaydet",
         "FULL GTA VI OUTFITS (STORY & NPC)" => "TAM GTA VI KOMBİNLERİ",
         "Outfits Page" => "Kombin Sayfası",
         "Grooming Category" => "Bakım Kategorisi",
         "Salon Page" => "Salon Sayfası",
-        "CLICK / ENTER TO APPLY STYLE" => "UYGULAMAK İÇİN TIKLA / ENTER",
+        "CLICK / NUM 5 TO APPLY STYLE" => "UYGULAMAK İÇİN TIKLA / NUM 5",
         "GLOBAL PHYSIQUE & PRESETS" => "GENEL FİZİK & HAZIR ŞEKİLLER",
         "Sculpt Target" => "Şekillendirme Hedefi",
         "Lock Physique Across Outfits & Cutscenes" => "Kıyafet Değişiminde Fiziği Kilitle",
@@ -1935,11 +1935,11 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "Tattoo Page" => "Dövme Sayfası",
         "Remove Tattoos in Selected Zone" => "Seçili Bölgedeki Dövmeleri Sil",
         "Remove All Tattoos" => "Tüm Dövmeleri Sil",
-        "CLICK / ENTER TO APPLY TATTOO" => "DÖVME UYGULAMAK İÇİN TIKLA / ENTER",
+        "CLICK / NUM 5 TO APPLY TATTOO" => "DÖVME UYGULAMAK İÇİN TIKLA / NUM 5",
         "Inspect Target" => "İnceleme Hedefi",
         "Scan Equipped Parts Now" => "Giyili Parçaları Şimdi Tara",
         "Cycle All Outfit Variations" => "Tüm Kıyafet Varyantlarını Değiştir",
-        "WORN PARTS (ENTER=VARIANT • LEFT=REMOVE)" => "GİYİLİ PARÇALAR (ENTER=VARYANT • SOL=SİL)",
+        "WORN PARTS (NUM 5=VARIANT • LEFT=REMOVE)" => "GİYİLİ PARÇALAR (NUM 5=VARYANT • SOL=SİL)",
         // Wardrobe v1.6.2 Segregated Departments, Smart Fit & Live 3D Hover Preview
         "Active Rig & Fitting Room" => "Aktif İskelet & Deneme Kabini",
         "Rig / Gender Segregation" => "İskelet / Cinsiyet Ayrımı",
@@ -1976,7 +1976,7 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "Inspect / Adjust Target" => "İnceleme / Uyum Hedefi",
         "Quick-Clear Slot Selector" => "Hızlı Temizleme Bölümü Seç",
         "Rescan Live Worn Parts" => "Giyili Parçaları Yeniden Tara",
-        "WORN PARTS (ENTER/→=COLOR • ←=REMOVE)" => "GİYİLİ PARÇALAR (ENTER/→=RENK • ←=SİL)",
+        "WORN PARTS (NUM 5/→=COLOR • ←=REMOVE)" => "GİYİLİ PARÇALAR (NUM 5/→=RENK • ←=SİL)",
         "Remove Top / Shirt" => "Üstü / Gömleği Çıkar",
         "Remove Jacket / Hoodie" => "Ceketi / Kapüşonluyu Çıkar",
         "Remove Bottoms (Pants/Shorts/Skirt)" => "Alt Giyimi Çıkar (Pantolon/Şort/Etek)",
@@ -1986,23 +1986,23 @@ fn tr_exact_turkish(s: &str) -> Option<&'static str> {
         "Remove Footwear (Shoes & Boots)" => "Ayakkabıları / Botları Çıkar",
         "Remove Bags & Backpacks" => "Çantaları Çıkar",
         "Remove Facial Hair (Clean Shave)" => "Sakalı Temizle (Sinekkaydı)",
-        "HOVER = LIVE 3D PREVIEW • ENTER = KEEP • ←/→ = COLOR" => "ÜSTÜNE GEL = 3D ÖNİZLE • ENTER = TUT • ←/→ = RENK",
-        "HOVER = LIVE 3D SALON PREVIEW • ENTER = KEEP" => "ÜSTÜNE GEL = 3D SALON ÖNİZLEME • ENTER = TUT",
-        "HOVER = LIVE 3D PREVIEW • ENTER = APPLY TATTOO" => "ÜSTÜNE GEL = 3D ÖNİZLE • ENTER = DÖVME UYGULA",
-        "ENTER / CLICK = EQUIP • ←/→ = COLOR" => "ENTER / TIKLA = GİY • ←/→ = RENK",
-        "ENTER / CLICK = APPLY • ←/→ = SHADE" => "ENTER / TIKLA = UYGULA • ←/→ = TON",
-        "ENTER / CLICK = APPLY TATTOO" => "ENTER / TIKLA = DÖVME UYGULA",
+        "HOVER = LIVE 3D PREVIEW • NUM 5 = KEEP • ←/→ = COLOR" => "ÜSTÜNE GEL = 3D ÖNİZLE • NUM 5 = TUT • ←/→ = RENK",
+        "HOVER = LIVE 3D SALON PREVIEW • NUM 5 = KEEP" => "ÜSTÜNE GEL = 3D SALON ÖNİZLEME • NUM 5 = TUT",
+        "HOVER = LIVE 3D PREVIEW • NUM 5 = APPLY TATTOO" => "ÜSTÜNE GEL = 3D ÖNİZLE • NUM 5 = DÖVME UYGULA",
+        "NUM 5 / CLICK = EQUIP • ←/→ = COLOR" => "NUM 5 / TIKLA = GİY • ←/→ = RENK",
+        "NUM 5 / CLICK = APPLY • ←/→ = SHADE" => "NUM 5 / TIKLA = UYGULA • ←/→ = TON",
+        "NUM 5 / CLICK = APPLY TATTOO" => "NUM 5 / TIKLA = DÖVME UYGULA",
         "Auto-Equip on Hover (3D Preview)" => "Üstüne Gelince Otomatik Dene (3D Önizleme)",
         "LIVE 3D PREVIEW ACTIVE ON PED" => "CANLI 3D ÖNİZLEME KARAKTERDE AKTİF",
         "LIVE 3D TRY-ON READY (HOVER)" => "CANLI 3D DENEME HAZIR (ÜSTÜNE GEL)",
-        "LIVE 3D TRY-ON OFF (ENTER TO EQUIP)" => "CANLI 3D DENEME KAPALI (ENTER İLE GİY)",
-        "HOVER = 3D TRY-ON  •  ENTER = KEEP  •  ←/→ = VARIANT" => "ÜSTÜNE GEL = 3D DENE  •  ENTER = TUT  •  ←/→ = RENK",
-        "HOVER = 3D TRY-ON  •  ENTER = APPLY OUTFIT" => "ÜSTÜNE GEL = 3D DENE  •  ENTER = KOMBİNİ GİY",
-        "HOVER = 3D TRY-ON  •  ENTER = APPLY INK" => "ÜSTÜNE GEL = 3D DENE  •  ENTER = DÖVME UYGULA",
-        "ENTER / CLICK = EQUIP  •  ←/→ = VARIANT" => "ENTER / TIKLA = GİY  •  ←/→ = RENK",
-        "ENTER / CLICK = EQUIP OUTFIT" => "ENTER / TIKLA = KOMBİNİ GİY",
-        "ENTER / CLICK = APPLY INK" => "ENTER / TIKLA = DÖVME UYGULA",
-        "ENTER/→ = NEXT VARIANT  •  ← = REMOVE SLOT" => "ENTER/→ = SONRAKİ RENK  •  ← = PARÇAYI ÇIKAR",
+        "LIVE 3D TRY-ON OFF (NUM 5 TO EQUIP)" => "CANLI 3D DENEME KAPALI (NUM 5 İLE GİY)",
+        "HOVER = 3D TRY-ON  •  NUM 5 = KEEP  •  ←/→ = VARIANT" => "ÜSTÜNE GEL = 3D DENE  •  NUM 5 = TUT  •  ←/→ = RENK",
+        "HOVER = 3D TRY-ON  •  NUM 5 = APPLY OUTFIT" => "ÜSTÜNE GEL = 3D DENE  •  NUM 5 = KOMBİNİ GİY",
+        "HOVER = 3D TRY-ON  •  NUM 5 = APPLY INK" => "ÜSTÜNE GEL = 3D DENE  •  NUM 5 = DÖVME UYGULA",
+        "NUM 5 / CLICK = EQUIP  •  ←/→ = VARIANT" => "NUM 5 / TIKLA = GİY  •  ←/→ = RENK",
+        "NUM 5 / CLICK = EQUIP OUTFIT" => "NUM 5 / TIKLA = KOMBİNİ GİY",
+        "NUM 5 / CLICK = APPLY INK" => "NUM 5 / TIKLA = DÖVME UYGULA",
+        "NUM 5/→ = NEXT VARIANT  •  ← = REMOVE SLOT" => "NUM 5/→ = SONRAKİ RENK  •  ← = PARÇAYI ÇIKAR",
         "← = REMOVE TATTOO SLOT" => "← = DÖVMEYİ SİL",
         // v3.1.0 Weapon Loadouts, Silencers, Nitrous, Quick Shortcuts & Max Performance
         "Weapon Loadouts" => "Silah Setleri",

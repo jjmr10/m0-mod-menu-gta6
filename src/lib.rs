@@ -103,10 +103,33 @@ fn mono_ms() -> u64 {
     MONO_EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
+/// Numpad keys that drive the menu, `Num 0`..`Num 9` and `Num .` (requires NumLock ON).
+/// They are the only keyboard keys withheld from the game while the menu is open.
+const MENU_NUMPAD_VKS: [u32; 11] = [
+    0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6E,
+];
+
+/// Returns `true` while the menu owns the numpad: when open and during the 300 ms release
+/// latch after closing, so releasing the key that closed it never reaches the game.
+#[inline]
+pub fn is_menu_numpad_active() -> bool {
+    if MENU_OPEN_MIRROR.load(Ordering::Acquire) {
+        return true;
+    }
+    let latch = CLOSE_LATCH_UNTIL_MS.load(Ordering::Relaxed);
+    latch != 0 && mono_ms() < latch
+}
+
+/// Returns `true` when the open menu takes the mouse away from the game (`Mouse Navigation` ON).
+#[inline]
+pub fn is_mouse_captured() -> bool {
+    is_menu_open() && is_mouse_nav_enabled()
+}
+
 /// Lock-free hot-path filter called by our `user32!GetAsyncKeyState` / `GetKeyState` /
-/// `GetKeyboardState` IAT hooks in `proxy/src/lib.rs` so pressing Arrow Up/Down/Left/Right,
-/// Enter, Backspace, Tab, Esc, or Numpad nav keys while the mod menu is open NEVER opens
-/// the GTA VI phone, weapon wheel, or pause menu!
+/// `GetKeyboardState` IAT hooks in `proxy/src/lib.rs`. Withholds only the M0 hotkeys, the
+/// menu numpad keys and, with `Mouse Navigation` ON, the mouse buttons: every other key
+/// reaches the game so it plays normally behind the menu.
 #[inline]
 pub fn should_block_game_vk(vk: u32) -> bool {
     let mod_only = MOD_MENU_ONLY_MIRROR.load(Ordering::Relaxed);
@@ -119,17 +142,11 @@ pub fn should_block_game_vk(vk: u32) -> bool {
     {
         return true;
     }
-    // Full input isolation: while the menu (or its close latch) is active, suppress EVERY
-    // non-zero game-bound key. M0's own input paths read the real Win32 APIs directly
-    // (raw_key_down resolves the un-hooked user32 export), so menu navigation is unaffected.
-    if MENU_OPEN_MIRROR.load(Ordering::Acquire) {
-        return vk != 0;
+    match vk {
+        // VK_LBUTTON..=VK_XBUTTON2 (0x03 is VK_CANCEL, harmless to include).
+        0x01..=0x06 => is_mouse_captured(),
+        _ => MENU_NUMPAD_VKS.contains(&vk) && is_menu_numpad_active(),
     }
-    // During the 300 ms post-close release latch, suppress keyboard keys so releasing
-    // Esc/Backspace/Enter/Arrows never leaks into gameplay, while leaving mouse buttons
-    // (VK_LBUTTON..=VK_XBUTTON2, 0x01..=0x06) immediately responsive for aiming & shooting.
-    let latch = CLOSE_LATCH_UNTIL_MS.load(Ordering::Relaxed);
-    latch != 0 && mono_ms() < latch && vk != 0 && !matches!(vk, 0x01..=0x06)
 }
 
 /// Translates standard Windows XInput `XINPUT_GAMEPAD.wButtons` bitmasks into Microsoft
@@ -203,18 +220,6 @@ pub fn sdl_gamepad_button_to_xinput_bit(sdl_button: i32) -> u16 {
         14 => 0x0008, // SDL_GAMEPAD_BUTTON_DPAD_RIGHT
         _ => 0,
     }
-}
-
-/// Lock-free filter called by our `SDL3!SDL_GetKeyboardState` hook in `proxy/src/lib.rs`.
-/// Suppresses SDL3 keyboard polling both while the menu is open and during the 300 ms
-/// post-close release latch so releasing Esc/Enter/Backspace never bleeds through.
-#[inline]
-pub fn should_block_sdl_keyboard() -> bool {
-    if MENU_OPEN_MIRROR.load(Ordering::Acquire) {
-        return true;
-    }
-    let latch = CLOSE_LATCH_UNTIL_MS.load(Ordering::Relaxed);
-    latch != 0 && mono_ms() < latch
 }
 
 /// Lock-free filter called by our `SDL3!SDL_GetGamepadButton` hook in `proxy/src/lib.rs`.
@@ -365,7 +370,7 @@ fn sync_mirrors(menu: &BoostMenuState) {
     let was_open = MENU_OPEN_MIRROR.swap(menu.open, Ordering::AcqRel);
     if menu.open != was_open {
         if was_open && !menu.open {
-            // 300 ms release latch so releasing Backspace/Esc/Arrows after closing never bleeds!
+            // 300 ms release latch so releasing the numpad key that closed the menu never bleeds!
             CLOSE_LATCH_UNTIL_MS.store(mono_ms().saturating_add(300), Ordering::Relaxed);
             // Arm ANIMATING_MIRROR immediately so the closing fade & GPU texture clear run right away
             // even when HUD/toasts are off and the menu had already settled idle at open_t = 1.0!
@@ -373,7 +378,7 @@ fn sync_mirrors(menu: &BoostMenuState) {
         }
         wake_window_loop();
     }
-    m0_trainer_engine::sync_menu_open(menu.open);
+    m0_trainer_engine::sync_menu_state(menu.open, menu.open && menu.cfg.mouse_nav);
     neural_engine::sync_menu_open(menu.open && menu.submenu == menu::SubmenuId::Dlss5Engine);
     let mod_only = menu.cfg.mod_menu_only;
     MOD_MENU_ONLY_MIRROR.store(mod_only, Ordering::Release);
@@ -727,7 +732,7 @@ pub fn is_rs_anti_blur_enabled() -> bool {
 }
 
 /// Lock-free accumulator called from `proxy/src/lib.rs` `WndProc` (`WM_INPUT` raw mouse look)
-/// whenever the menu is closed so mouse camera pans also trigger Motion-Adaptive Luma RCAS.
+/// whenever the game owns the mouse so mouse camera pans also trigger Motion-Adaptive Luma RCAS.
 #[inline]
 pub fn report_mouse_camera_delta(dx: i32, dy: i32) {
     if !RS_ANTI_BLUR_MIRROR.load(Ordering::Relaxed) {
@@ -1675,8 +1680,8 @@ pub fn with_rendered_preview_pixels<F: FnOnce(&[u32])>(f: F) {
 }
 
 /// Returns `true` when `vk` is currently bound as an M0 hotkey (`open_vk`, `trainer_vk`, or
-/// `waypoint_vk`), so `NAV_VKS` must skip it rather than double-toggling or calling `go_back()`
-/// on keys that overlap with nav keys (e.g. `Num 0`, `Home`, `End`, `PgUp`, `PgDn`).
+/// `waypoint_vk`), so `MENU_NUMPAD_VKS` must skip it rather than double-toggling or calling `go_back()`
+/// on keys that overlap with nav keys (e.g. `Num 0`).
 #[inline]
 fn should_skip_nav_vk(
     vk: u32,
@@ -1792,6 +1797,8 @@ fn apply_nav_vk(menu: &mut BoostMenuState, vk: u32) -> DeferredIo {
     apply_nav_vk_ex(menu, vk, true)
 }
 
+/// Applies one key press to the menu: M0 hotkeys first, then numpad navigation while open.
+/// `allow_tab_repeat = false` marks auto-repeat, which never changes inner tabs.
 fn apply_nav_vk_ex(menu: &mut BoostMenuState, vk: u32, allow_tab_repeat: bool) -> DeferredIo {
     if vk == menu.cfg.open_vk {
         menu.toggle_open();
@@ -1815,47 +1822,50 @@ fn apply_nav_vk_ex(menu: &mut BoostMenuState, vk: u32, allow_tab_repeat: bool) -
         return DeferredIo::None;
     }
     match vk {
-        0x09 => {
-            menu.switch_mode_tab(!menu.submenu.is_trainer());
-            DeferredIo::None
-        }
-        0x51 | 0xDB if menu.has_subtabs() => {
-            menu.cycle_active_subtab(-1);
-            DeferredIo::None
-        }
-        0x45 | 0xDD if menu.has_subtabs() => {
-            menu.cycle_active_subtab(1);
-            DeferredIo::None
-        }
-        0x26 | 0x68 => {
+        // Num 8 / Num 2: previous / next row.
+        0x68 => {
             menu.move_cursor(-1);
             DeferredIo::None
         }
-        0x28 | 0x62 => {
+        0x62 => {
             menu.move_cursor(1);
             DeferredIo::None
         }
-        0x21 => {
+
+        // Num 4 / Num 6: adjust the value or change tab.
+        0x64 => menu.navigate_lr(-1, allow_tab_repeat),
+        0x66 => menu.navigate_lr(1, allow_tab_repeat),
+
+        // Num 5: select. Num 0: back.
+        0x65 => menu.activate(0),
+        0x60 => {
+            menu.go_back();
+            DeferredIo::None
+        }
+
+        // Num 7 / Num 9: previous / next inner tab.
+        0x67 => {
+            menu.cycle_active_subtab(-1);
+            DeferredIo::None
+        }
+        0x69 => {
+            menu.cycle_active_subtab(1);
+            DeferredIo::None
+        }
+
+        // Num 1 / Num 3: page up / page down.
+        0x61 => {
             menu.move_page(false);
             DeferredIo::None
         }
-        0x22 => {
+        0x63 => {
             menu.move_page(true);
             DeferredIo::None
         }
-        0x24 => {
-            menu.move_edge(false);
-            DeferredIo::None
-        }
-        0x23 => {
-            menu.move_edge(true);
-            DeferredIo::None
-        }
-        0x25 | 0x64 => menu.navigate_lr(-1, allow_tab_repeat),
-        0x27 | 0x66 => menu.navigate_lr(1, allow_tab_repeat),
-        0x0D | 0x65 => menu.activate(0),
-        0x08 | 0x1B | 0x60 => {
-            menu.go_back();
+
+        // Num .: switch between Boost and Trainer.
+        0x6E => {
+            menu.switch_mode_tab(!menu.submenu.is_trainer());
             DeferredIo::None
         }
         _ => DeferredIo::None,
@@ -1923,18 +1933,15 @@ fn raw_key_down(vk: i32) -> bool {
 
 #[cfg(windows)]
 fn input_poll_loop() {
-    const NAV_VKS: [u32; 22] = [
-        0x09, 0x26, 0x28, 0x25, 0x27, 0x21, 0x22, 0x24, 0x23, 0x0D, 0x08, 0x1B, 0x68, 0x62, 0x64,
-        0x66, 0x65, 0x60, 0x51, 0x45, 0xDB, 0xDD,
-    ];
+    const NAV_COUNT: usize = MENU_NUMPAD_VKS.len();
     let mut prev_open_down = false;
     let mut prev_f4_down = false;
     let mut prev_f5_down = false;
     let mut prev_f6_down = false;
     let mut prev_dv_down = false;
-    let mut prev_nav_down = [false; 22];
-    let mut hold_since: [Option<Instant>; 22] = [None; 22];
-    let mut last_rep: [Instant; 22] = [Instant::now(); 22];
+    let mut prev_nav_down = [false; NAV_COUNT];
+    let mut hold_since: [Option<Instant>; NAV_COUNT] = [None; NAV_COUNT];
+    let mut last_rep: [Instant; NAV_COUNT] = [Instant::now(); NAV_COUNT];
 
     let mut pad_poller = gamepad::GamepadPoller::new();
     let mut pad_capture = gamepad::PadCaptureState::new();
@@ -2012,7 +2019,7 @@ fn input_poll_loop() {
             prev_f5_down = false;
             prev_f6_down = false;
             prev_dv_down = false;
-            prev_nav_down = [false; 22];
+            prev_nav_down = [false; NAV_COUNT];
             prev_pad_open_chord = false;
             prev_pad_trainer_chord = false;
             prev_pad_tp_chord = false;
@@ -2206,9 +2213,9 @@ fn input_poll_loop() {
 
         if active_capture_slot != 0 {
             let mut finish_io = DeferredIo::None;
-            let esc_down = raw_key_down(0x1B);
-            let clear_down = raw_key_down(0x08) || raw_key_down(0x2E);
-            if esc_down {
+            let cancel_down = raw_key_down(0x60); // Num 0
+            let clear_down = raw_key_down(0x6E); // Num .
+            if cancel_down {
                 set_pad_capture_slot(0);
                 pad_capture.reset();
                 active_capture_slot = 0;
@@ -2353,8 +2360,8 @@ fn input_poll_loop() {
             }
             run_deferred_io(finish_io);
             prev_pad_buttons = pad_btns;
-            // Sync keyboard nav prev states so releasing Esc/Enter never double-fires on exit
-            for (i, &vk) in NAV_VKS.iter().enumerate() {
+            // Sync keyboard nav prev states so releasing Num 0 / Num . never double-fires on exit
+            for (i, &vk) in MENU_NUMPAD_VKS.iter().enumerate() {
                 prev_nav_down[i] = raw_key_down(vk as i32);
                 hold_since[i] = None;
             }
@@ -2527,7 +2534,7 @@ fn input_poll_loop() {
         // fast ~16 ms attack catches the first pan frame; ~180 ms smooth decay covers
         // DLSS/FSR temporal disocclusion settle frames; snaps to 0.00ms when still!
         let mouse_mag = PENDING_MOUSE_PAN_MAG.swap(0, Ordering::Relaxed);
-        let mouse_vel = if !is_menu_open() && mouse_mag >= 4 {
+        let mouse_vel = if !is_mouse_captured() && mouse_mag >= 4 {
             ((mouse_mag as f32) / 26.0).clamp(0.0, 1.0)
         } else {
             0.0
@@ -2549,16 +2556,16 @@ fn input_poll_loop() {
         if !is_menu_open() {
             was_menu_open = false;
             PENDING_WHEEL.store(0, Ordering::Relaxed);
-            prev_nav_down = [false; 22];
-            hold_since = [None; 22];
+            prev_nav_down = [false; NAV_COUNT];
+            hold_since = [None; NAV_COUNT];
             continue;
         }
         if !was_menu_open {
             // Seed current key states on closed->open transition and skip nav dispatch for
-            // this tick so pressing a key that is also in NAV_VKS (e.g. Num 0 / Home / End)
+            // this tick so pressing a hotkey that is also in MENU_NUMPAD_VKS (e.g. Num 0)
             // never immediately re-toggles or invokes go_back() on open.
             was_menu_open = true;
-            for (i, &vk) in NAV_VKS.iter().enumerate() {
+            for (i, &vk) in MENU_NUMPAD_VKS.iter().enumerate() {
                 prev_nav_down[i] = raw_key_down(vk as i32);
                 hold_since[i] = None;
             }
@@ -2597,7 +2604,7 @@ fn input_poll_loop() {
         let cur_open_vk = open_key_vk();
         let cur_trainer_vk = trainer_key_vk();
         let cur_waypoint_vk = waypoint_key_vk();
-        for (i, &vk) in NAV_VKS.iter().enumerate() {
+        for (i, &vk) in MENU_NUMPAD_VKS.iter().enumerate() {
             let down = raw_key_down(vk as i32);
             if should_skip_nav_vk(
                 vk,
@@ -2617,8 +2624,7 @@ fn input_poll_loop() {
                 hold_since[i] = Some(now);
                 last_rep[i] = now;
             } else if down {
-                let repeatable =
-                    matches!(vk, 0x26 | 0x28 | 0x25 | 0x27 | 0x68 | 0x62 | 0x64 | 0x66);
+                let repeatable = matches!(vk, 0x68 | 0x62 | 0x64 | 0x66);
                 if repeatable
                     && let Some(t0) = hold_since[i]
                     && now.duration_since(t0) >= Duration::from_millis(420)
@@ -2706,67 +2712,89 @@ mod lib_tests {
     }
 
     #[test]
-    fn should_block_game_vk_isolates_arrows_phone_tabs_and_mouse_when_open() {
+    fn open_menu_withholds_only_numpad_and_captured_mouse_from_the_game() {
         let _guard = TEST_MIRROR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let prev_open = MENU_OPEN_MIRROR.load(Ordering::Acquire);
         let prev_latch = CLOSE_LATCH_UNTIL_MS.load(Ordering::Relaxed);
+        let prev_mouse = MOUSE_NAV_MIRROR.load(Ordering::Relaxed);
 
         MENU_OPEN_MIRROR.store(true, Ordering::Release);
+        MOUSE_NAV_MIRROR.store(false, Ordering::Relaxed);
         CLOSE_LATCH_UNTIL_MS.store(0, Ordering::Relaxed);
 
+        for vk in MENU_NUMPAD_VKS {
+            assert!(should_block_game_vk(vk), "numpad vk=0x{vk:02X} must stay in the menu");
+        }
+        // W, A, S, D, Space, Shift, Ctrl, Q, E, Enter, Esc, Tab and arrows belong to the game.
         for vk in [
-            0x26u32, // VK_UP (Phone)
-            0x28,    // VK_DOWN
-            0x25,    // VK_LEFT
-            0x27,    // VK_RIGHT
-            0x0D,    // VK_RETURN
-            0x08,    // VK_BACK
-            0x09,    // VK_TAB
-            0x1B,    // VK_ESCAPE
-            0x51,    // Q
-            0x45,    // E
-            0xDB,    // [
-            0xDD,    // ]
-            0x01,    // VK_LBUTTON
-            0x02,    // VK_RBUTTON
-            0x04,    // VK_MBUTTON
-            0x05,    // VK_XBUTTON1
-            0x06,    // VK_XBUTTON2
+            0x57u32, 0x41, 0x53, 0x44, 0x20, 0x10, 0x11, 0x51, 0x45, 0x0D, 0x1B, 0x09, 0x25, 0x26,
+            0x27, 0x28,
         ] {
-            assert!(
-                should_block_game_vk(vk),
-                "expected vk=0x{vk:02X} to be blocked while menu is open"
-            );
+            assert!(!should_block_game_vk(vk), "gameplay vk=0x{vk:02X} must reach the game");
         }
-        // Full isolation: regular gameplay keys like W/A/Space are also blocked while open.
-        for vk in [0x57u32, 0x41, 0x20] {
-            assert!(
-                should_block_game_vk(vk),
-                "expected gameplay vk=0x{vk:02X} to be blocked while menu is open"
-            );
+
+        // Mouse buttons are withheld only while the menu captures the mouse.
+        for vk in [0x01u32, 0x02, 0x04, 0x05, 0x06] {
+            assert!(!should_block_game_vk(vk));
         }
-        // VK 0 (sentinel / unset) is never blocked
+        MOUSE_NAV_MIRROR.store(true, Ordering::Relaxed);
+        for vk in [0x01u32, 0x02, 0x04, 0x05, 0x06] {
+            assert!(should_block_game_vk(vk));
+        }
+        assert!(!should_block_game_vk(0x57));
         assert!(!should_block_game_vk(0));
 
-        // While post-close release latch is active, keyboard VKs remain blocked while mouse buttons
-        // (VK_LBUTTON..=VK_XBUTTON2) stay immediately responsive for in-game aiming & clicking.
+        // Release latch after closing: only the numpad stays withheld.
         MENU_OPEN_MIRROR.store(false, Ordering::Release);
         CLOSE_LATCH_UNTIL_MS.store(mono_ms().saturating_add(500), Ordering::Relaxed);
-        assert!(should_block_game_vk(0x26));
-        assert!(should_block_game_vk(0x57));
-        assert!(!should_block_game_vk(0x01));
-        assert!(!should_block_game_vk(0x02));
-        assert!(!should_block_game_vk(0));
-
-        // Outside open + latch, nav/gameplay/mouse keys are unblocked (configured hotkeys stay blocked)
-        CLOSE_LATCH_UNTIL_MS.store(0, Ordering::Relaxed);
-        assert!(!should_block_game_vk(0x26));
+        assert!(should_block_game_vk(0x60));
         assert!(!should_block_game_vk(0x57));
         assert!(!should_block_game_vk(0x01));
-        assert!(!should_block_game_vk(0x51));
+
+        // Closed: the numpad returns to the game.
+        CLOSE_LATCH_UNTIL_MS.store(0, Ordering::Relaxed);
+        assert!(!should_block_game_vk(0x60));
 
         MENU_OPEN_MIRROR.store(prev_open, Ordering::Release);
+        MOUSE_NAV_MIRROR.store(prev_mouse, Ordering::Relaxed);
         CLOSE_LATCH_UNTIL_MS.store(prev_latch, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn menu_is_driven_by_numpad_and_ignores_regular_keys() {
+        let hw = config::HardwareProfile::default();
+        let cfg = config::BoostConfig::for_hardware(&hw);
+        let mut menu = menu::BoostMenuState::new(cfg, hw);
+        menu.toggle_open();
+        let start = menu.cursor;
+
+        // Arrows, Enter, Esc, Backspace, Tab, Q and E no longer touch the menu.
+        for vk in [0x28u32, 0x0D, 0x1B, 0x08, 0x09, 0x51, 0x45] {
+            let _ = apply_nav_vk(&mut menu, vk);
+            assert!(menu.open);
+            assert_eq!(menu.cursor, start);
+            assert_eq!(menu.submenu, menu::SubmenuId::Main);
+        }
+
+        let _ = apply_nav_vk(&mut menu, 0x62); // Num 2
+        assert!(menu.cursor > start);
+        let _ = apply_nav_vk(&mut menu, 0x68); // Num 8
+        assert_eq!(menu.cursor, start);
+
+        let _ = apply_nav_vk(&mut menu, 0x65); // Num 5
+        assert_ne!(menu.submenu, menu::SubmenuId::Main);
+        let _ = apply_nav_vk(&mut menu, 0x60); // Num 0
+        assert_eq!(menu.submenu, menu::SubmenuId::Main);
+
+        let _ = apply_nav_vk(&mut menu, 0x6E); // Num .
+        assert_eq!(menu.submenu, menu::SubmenuId::TrainerHome);
+        let _ = apply_nav_vk(&mut menu, 0x69); // Num 9
+        assert_eq!(menu.active_subtab(), 1);
+        let _ = apply_nav_vk(&mut menu, 0x67); // Num 7
+        assert_eq!(menu.active_subtab(), 0);
+
+        let _ = apply_nav_vk(&mut menu, 0x60);
+        assert!(!menu.open);
     }
 
     #[test]
@@ -2797,7 +2825,7 @@ mod lib_tests {
         assert!(should_block_sdl_gamepad_button(9)); // LB
         assert!(should_block_sdl_gamepad_button(10)); // RB
         assert!(!should_block_sdl_gamepad_button(2)); // X
-        assert!(should_block_sdl_keyboard()); // SDL keyboard stays suppressed during latch
+        assert!(is_menu_numpad_active()); // Numpad stays withheld during latch
 
         // Pad capture mode: suppresses ALL controller buttons (0xFFFF).
         PAD_CAPTURE_SLOT_MIRROR.store(1, Ordering::Release);
@@ -2815,7 +2843,7 @@ mod lib_tests {
         MENU_OPEN_MIRROR.store(false, Ordering::Release);
         CLOSE_LATCH_UNTIL_MS.store(0, Ordering::Relaxed);
         assert_eq!(xinput_suppress_mask(), 0);
-        assert!(!should_block_sdl_keyboard());
+        assert!(!is_menu_numpad_active());
         for btn in [0, 1, 2, 3, 6, 9, 10, 11, 12, 13, 14] {
             assert!(!should_block_sdl_gamepad_button(btn));
         }
@@ -2827,7 +2855,7 @@ mod lib_tests {
 
     #[test]
     fn nav_vks_skip_bound_numpad0_and_home_keys() {
-        // When user binds Num 0 (0x60) to Trainer and Home (0x24) to Boost, NAV_VKS must skip them
+        // When user binds Num 0 (0x60) to Trainer and Home (0x24) to Boost, navigation must skip them
         // so opening the menu with Num 0 / Home does not self-close or call go_back() on tick 0.
         assert!(should_skip_nav_vk(0x60, 0x24, 0x60, 0x75, false));
         assert!(should_skip_nav_vk(0x24, 0x24, 0x60, 0x75, false));

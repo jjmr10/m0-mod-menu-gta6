@@ -399,7 +399,7 @@ pub struct TrainerUiState {
     pub body_morph_values: std::collections::HashMap<u32, f32>,
     pub pending_delete_preset: Option<(u8, std::time::Instant)>,
     pub pending_delete_look: Option<(String, std::time::Instant)>,
-    // Segregated horizontal sub-tab indices (Q/E, [/], LT/RT, or mouse click)
+    // Segregated horizontal sub-tab indices (Num 7/9, LT/RT, or mouse click)
     pub home_tab: u8,
     pub player_tab: u8,
     pub vehicles_tab: u8,
@@ -1876,9 +1876,9 @@ pub fn build_wardrobe_card_info(
                     pattern_tag: pat,
                     live_preview_state: preview_state_for(item_hash, false),
                     controls_hint: if tr.wardrobe_live_preview {
-                        "HOVER = 3D TRY-ON  •  ENTER = APPLY INK"
+                        "HOVER = 3D TRY-ON  •  NUM 5 = APPLY INK"
                     } else {
-                        "ENTER / CLICK = APPLY INK"
+                        "NUM 5 / CLICK = APPLY INK"
                     },
                 });
             }
@@ -1898,9 +1898,9 @@ pub fn build_wardrobe_card_info(
                 pattern_tag: pat,
                 live_preview_state: preview_state_for(item_hash, false),
                 controls_hint: if tr.wardrobe_live_preview {
-                    "HOVER = 3D TRY-ON  •  ENTER = KEEP  •  ←/→ = VARIANT"
+                    "HOVER = 3D TRY-ON  •  NUM 5 = KEEP  •  ←/→ = VARIANT"
                 } else {
-                    "ENTER / CLICK = EQUIP  •  ←/→ = VARIANT"
+                    "NUM 5 / CLICK = EQUIP  •  ←/→ = VARIANT"
                 },
             })
         }
@@ -1922,9 +1922,9 @@ pub fn build_wardrobe_card_info(
                 pattern_tag: pat,
                 live_preview_state: preview_state_for(outfit_hash, true),
                 controls_hint: if tr.wardrobe_live_preview {
-                    "HOVER = 3D TRY-ON  •  ENTER = APPLY OUTFIT"
+                    "HOVER = 3D TRY-ON  •  NUM 5 = APPLY OUTFIT"
                 } else {
-                    "ENTER / CLICK = EQUIP OUTFIT"
+                    "NUM 5 / CLICK = EQUIP OUTFIT"
                 },
             })
         }
@@ -1944,7 +1944,7 @@ pub fn build_wardrobe_card_info(
                     swatch_secondary: s,
                     pattern_tag: pat,
                     live_preview_state: 2,
-                    controls_hint: "ENTER/→ = NEXT VARIANT  •  ← = REMOVE SLOT",
+                    controls_hint: "NUM 5/→ = NEXT VARIANT  •  ← = REMOVE SLOT",
                 })
             } else if let Some(tat) = eng::names::lookup_tattoo(item_hash) {
                 let (p, s, pat) = parse_wardrobe_swatch(&tat.name, item_hash, true, false);
@@ -1972,7 +1972,7 @@ pub fn build_wardrobe_card_info(
                     swatch_secondary: s,
                     pattern_tag: pat,
                     live_preview_state: 2,
-                    controls_hint: "ENTER/→ = NEXT VARIANT  •  ← = REMOVE SLOT",
+                    controls_hint: "NUM 5/→ = NEXT VARIANT  •  ← = REMOVE SLOT",
                 })
             }
         }
@@ -2175,7 +2175,7 @@ fn build_preset_paint_card(
         neighbor_swatches,
         is_modified: true,
         status_text: format!("#{:02X}{:02X}{:02X}  •  CUSTOM SWATCH", rgb[0], rgb[1], rgb[2]),
-        controls_hint: "< / > Cycle  •  Enter Apply",
+        controls_hint: "< / > Cycle  •  Num 5 Apply",
     })
 }
 
@@ -2228,7 +2228,7 @@ pub fn build_customize_card_info(
                     neighbor_swatches: Vec::new(),
                     is_modified: false,
                     status_text: "NO CUSTOM PAINT SLOTS".to_owned(),
-                    controls_hint: "Enter Rescan",
+                    controls_hint: "Num 5 Rescan",
                 });
             }
             let cur_id = p.current[s];
@@ -2413,7 +2413,7 @@ pub fn build_customize_card_info(
                 } else {
                     "ALL STOCK PARTS".to_owned()
                 },
-                controls_hint: "Enter Confirm",
+                controls_hint: "Num 5 Confirm",
             })
         }
         _ => None,
@@ -2703,7 +2703,7 @@ fn build_wardrobe_dept_rows(tr: &TrainerUiState, dept: u8) -> Vec<MenuItem> {
             slot_lbl,
             act(TrainerAction::CycleDeptSlot(dept)),
             ApplyMode::LiveInstant,
-            "Segregated clothing slot filter (Left/Right or Enter to switch)",
+            "Segregated clothing slot filter (Left/Right or Num 5 to switch)",
             format!("{total} rig-matched items in '{slot_lbl}'."),
         ),
         MenuItem::value(
@@ -2727,7 +2727,7 @@ fn build_wardrobe_dept_rows(tr: &TrainerUiState, dept: u8) -> Vec<MenuItem> {
             tr.wardrobe_live_preview,
             act(TrainerAction::ToggleWardrobeLivePreview),
             ApplyMode::LiveInstant,
-            "OFF (Recommended): browse safely, equip ONLY on Enter / Click • ON: auto-try-on while hovering",
+            "OFF (Recommended): browse safely, equip ONLY on Num 5 / Click • ON: auto-try-on while hovering",
             "Hovering still shows the 2D swatch card on the right without changing your character.",
         ),
         MenuItem::value(
@@ -2735,7 +2735,7 @@ fn build_wardrobe_dept_rows(tr: &TrainerUiState, dept: u8) -> Vec<MenuItem> {
             format!("Page {} / {} ({total})", page + 1, total_pages),
             act(TrainerAction::CycleDeptPage(dept)),
             ApplyMode::LiveInstant,
-            "Left/Right or Enter to flip pages (20 items per page)",
+            "Left/Right or Num 5 to flip pages (20 items per page)",
             "Fast pagination with instant live preview.",
         ),
     ];
@@ -2809,9 +2809,9 @@ fn build_wardrobe_dept_rows(tr: &TrainerUiState, dept: u8) -> Vec<MenuItem> {
     }
 
     rows.push(MenuItem::divider(if tr.wardrobe_live_preview {
-        "HOVER = LIVE 3D PREVIEW • ENTER = KEEP • ←/→ = COLOR"
+        "HOVER = LIVE 3D PREVIEW • NUM 5 = KEEP • ←/→ = COLOR"
     } else {
-        "ENTER / CLICK = EQUIP • ←/→ = COLOR"
+        "NUM 5 / CLICK = EQUIP • ←/→ = COLOR"
     }));
     for it in &items[start..end] {
         let g = eng::names::normalize_gender_code(&it.gender);
@@ -2823,9 +2823,9 @@ fn build_wardrobe_dept_rows(tr: &TrainerUiState, dept: u8) -> Vec<MenuItem> {
             act(TrainerAction::EquipWardrobePart(it.item_hash, false)),
             ApplyMode::LiveInstant,
             if tr.wardrobe_live_preview {
-                "Hover for live 3D try-on • Enter keeps item • Left/Right cycles color/texture variant"
+                "Hover for live 3D try-on • Num 5 keeps item • Left/Right cycles color/texture variant"
             } else {
-                "Press Enter or Click to equip • Left/Right cycles color/texture variant"
+                "Press Num 5 or Click to equip • Left/Right cycles color/texture variant"
             },
             format!(
                 "Slot: {} • Style: {} • Rig: {} • Hash: 0x{:08X}",
@@ -3953,7 +3953,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::QuickSaveAutoloadSlot1),
                     ApplyMode::Action,
                     "1-click: saves all active trainer options -> Slot #1 & enables Auto-Load!",
-                    format!("Captures all {cur_on} active option(s) into Slot #1 — toggle your favorites once, press Enter here, done forever."),
+                    format!("Captures all {cur_on} active option(s) into Slot #1 — toggle your favorites once, press Num 5 here, done forever."),
                 ),
                 MenuItem::divider("LOAD SAVED TRAINER PRESET (5 SLOTS)"),
             ];
@@ -3966,14 +3966,14 @@ pub fn build_trainer_items(
                         let badge = if is_auto {
                             format!("{} ON • AUTO", sum.active_count)
                         } else {
-                            format!("{} ON • Click/Enter", sum.active_count)
+                            format!("{} ON • Click/Num 5", sum.active_count)
                         };
                         rows.push(MenuItem::value(
                             &format!("Load Preset Slot #{slot}"),
                             badge,
                             act(TrainerAction::LoadTrainerPresetSlot(slot)),
                             ApplyMode::Action,
-                            "Click / Enter to apply saved toggles • Press Left 2x to delete slot",
+                            "Click / Num 5 to apply saved toggles • Press Left 2x to delete slot",
                             format!("Saved: {} • File: Presets\\slot_{slot}.json", sum.preview),
                         ));
                     }
@@ -4304,7 +4304,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleProfileTarget),
                     ApplyMode::LiveInstant,
                     "Apply Criminal Profile to Active lead, Jason (P0), Lucia (P1), or Both",
-                    "Step Left/Right or Enter to switch target character.",
+                    "Step Left/Right or Num 5 to switch target character.",
                 ),
                 MenuItem::value(
                     "Criminal Profile Tier",
@@ -4312,7 +4312,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleProfileTier),
                     ApplyMode::LiveInstant,
                     "Psycho | Violent | Hardened | Professional (game's own names, applies live)",
-                    "Left/Right or Enter immediately sets this Criminal Profile tier in-game.",
+                    "Left/Right or Num 5 immediately sets this Criminal Profile tier in-game.",
                 ),
                 MenuItem::slider(
                     "Exact Profile Score",
@@ -4320,7 +4320,7 @@ pub fn build_trainer_items(
                     (tr.profile_raw_score + 1000.0) / 1500.0,
                     act(TrainerAction::AdjustProfileScore),
                     ApplyMode::LiveInstant,
-                    "Fine-tune exact score (-1000 lowest to +500 highest; Enter = 0)",
+                    "Fine-tune exact score (-1000 lowest to +500 highest; Num 5 = 0)",
                     "Drag slider or press Left/Right for exact native temperament score.",
                 ),
                 MenuItem::divider("JASON & LUCIA RELATIONSHIP"),
@@ -4332,7 +4332,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleRelationshipTier),
                     ApplyMode::LiveInstant,
                     "Frosty | Tier 1/4 | Tier 2/4 | Tier 3/4 | Tier 4/4 (Max Bond)",
-                    "Left/Right or Enter immediately applies this Relationship tier live.",
+                    "Left/Right or Num 5 immediately applies this Relationship tier live.",
                 ),
                 MenuItem::slider(
                     "Relationship Score",
@@ -4340,7 +4340,7 @@ pub fn build_trainer_items(
                     (tr.rel_score as f32) / 100.0,
                     act(TrainerAction::AdjustRelationshipScore),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (0 to 100; Enter = 100 Max Bond)",
+                    "Drag or Left/Right (0 to 100; Num 5 = 100 Max Bond)",
                     "Sets exact save-persisted Jason & Lucia relationship meter.",
                 ),
                 MenuItem::toggle(
@@ -4612,7 +4612,7 @@ pub fn build_trainer_items(
                         format!("Page {} / {} ({total})", page + 1, total_pages),
                         act(TrainerAction::CycleVehPage),
                         ApplyMode::LiveInstant,
-                        "Use Left / Right arrows or click to browse all vehicles",
+                        "Use Num 4 / Num 6 or click to browse all vehicles",
                         format!(
                             "Showing #{}–#{} of {total} matching live vehicles.",
                             start + 1,
@@ -4684,7 +4684,7 @@ pub fn build_trainer_items(
                             format!("Page {} / {} ({total})", page + 1, total_pages),
                             act(TrainerAction::CycleVehPage),
                             ApplyMode::LiveInstant,
-                            "Use Left / Right arrows or click to browse all showroom vehicles",
+                            "Use Num 4 / Num 6 or click to browse all showroom vehicles",
                             format!(
                                 "Showing #{}–#{} of {total} showroom vehicles.",
                                 start + 1,
@@ -4850,7 +4850,7 @@ pub fn build_trainer_items(
                     "NONE",
                     false,
                     "Everything this car has is on the main page",
-                    "Go back with B / Backspace.",
+                    "Go back with B / Num 0.",
                 ));
             }
             rows.extend(customize_part_rows(&more));
@@ -4955,7 +4955,7 @@ pub fn build_trainer_items(
                         badge,
                         act(TrainerAction::SetActiveRegisteredVeh(entry.id)),
                         ApplyMode::LiveInstant,
-                        "Click or press Enter to select this registered vehicle as active",
+                        "Click or press Num 5 to select this registered vehicle as active",
                         format!(
                             "Type: {}{}  •  Then click Deliver or Warp above anytime.",
                             entry.type_tag, plate_part
@@ -5660,7 +5660,7 @@ pub fn build_trainer_items(
                         format!("Page {} / {} ({total})", page + 1, total_pages),
                         act(TrainerAction::CycleWepPage),
                         ApplyMode::LiveInstant,
-                        "Use Left / Right arrows or click to browse every armory weapon",
+                        "Use Num 4 / Num 6 or click to browse every armory weapon",
                         format!("Showing #{}–#{} of {total} weapons.", start + 1, end),
                     ));
                 }
@@ -5740,7 +5740,7 @@ pub fn build_trainer_items(
                         format!("Page {} / {} ({total_locs})", page + 1, total_pages),
                         act(TrainerAction::CycleAtlasPage),
                         ApplyMode::LiveInstant,
-                        "Use Left / Right arrows or click to browse all World Atlas spots",
+                        "Use Num 4 / Num 6 or click to browse all World Atlas spots",
                         format!("Showing #{}–#{} of {total_locs} landmarks.", start + 1, end),
                     ));
                 }
@@ -5833,7 +5833,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::SaveCurrentSpot),
                     ApplyMode::Action,
                     "Bookmarks your current XYZ to Favourites.ini",
-                    "Saved spots appear under the Bookmarks tab [E] for 1-click return.",
+                    "Saved spots appear under the Bookmarks tab [Num 9] for 1-click return.",
                 ),
                 MenuItem::divider("MAP VISIBILITY"),
                 MenuItem::toggle(
@@ -6123,7 +6123,7 @@ pub fn build_trainer_items(
                         format!("Page {} / {} ({total})", page + 1, total_pages),
                         act(TrainerAction::CyclePedPage),
                         ApplyMode::LiveInstant,
-                        "Use Left / Right arrows (or Enter / Click) to browse every spawnable ped",
+                        "Use Num 4 / Num 6 (or Num 5 / Click) to browse every spawnable ped",
                         format!(
                             "Showing #{}–#{} of {total} matching live ped models ({} total loaded).",
                             start + 1,
@@ -6510,7 +6510,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleProtagRosterPage),
                     ApplyMode::LiveInstant,
                     "Paginates 18 story characters per page",
-                    "Use Left/Right or Enter to flip pages.",
+                    "Use Left/Right or Num 5 to flip pages.",
                 ),
                 MenuItem::divider(&format!(
                     "{} — {}",
@@ -6569,7 +6569,7 @@ pub fn build_trainer_items(
                         badge,
                         act(TrainerAction::SelectProtagRosterChar(lead, idx)),
                         ApplyMode::LiveInstant,
-                        "Enter applies character immediately (500ms crash-guard + auto fit rebind)",
+                        "Num 5 applies character immediately (500ms crash-guard + auto fit rebind)",
                         detail,
                     ));
                 }
@@ -6631,7 +6631,7 @@ pub fn build_trainer_items(
                         format!("{rig_tag}{} ITEMS • {}cm", outfit.items.len(), outfit.body_height_cm)
                     };
                     let detail = format!(
-                        "{} v{} by {} • Height: {} cm • Fat {:+.2} / Muscle {:+.2} • {} morphs • Enter applies (auto-switches rig if needed).",
+                        "{} v{} by {} • Height: {} cm • Fat {:+.2} / Muscle {:+.2} • {} morphs • Num 5 applies (auto-switches rig if needed).",
                         pack.name,
                         pack.version,
                         pack.author,
@@ -6645,7 +6645,7 @@ pub fn build_trainer_items(
                         badge,
                         act(TrainerAction::ApplyCustomCharOutfit(p_idx, o_idx)),
                         ApplyMode::Action,
-                        "Press Enter to equip character outfit, physique & morphs cleanly",
+                        "Press Num 5 to equip character outfit, physique & morphs cleanly",
                         detail,
                     ));
                 }
@@ -7046,7 +7046,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleChaosProfile),
                     ApplyMode::LiveInstant,
                     "Off | 15s Insane (4 Slots) | 25s Classic (2) | 30s Classic (3) | 40s Chill (1)",
-                    "Use Left/Right or Enter to switch timer cadence and simultaneous slot cap.",
+                    "Use Left/Right or Num 5 to switch timer cadence and simultaneous slot cap.",
                 ),
                 MenuItem::toggle(
                     "M0 Chaos News Banner",
@@ -7136,7 +7136,7 @@ pub fn build_trainer_items(
                 MenuItem::divider("BODY FREAK-SHOW & VOICE"),
                 MenuItem::value("Body Freak Preset", body_lbl, act(TrainerAction::CycleFreakBodyPreset), ApplyMode::LiveInstant, "Normal | Gigachad | Balloon | Slenderman | Tiny Goblin | Titan | BBL", "Arbitrated via EffectChannel — resets cleanly with Sober Up!"),
                 MenuItem::value("Walk Style", walk_lbl, act(TrainerAction::CycleWalkStyle), ApplyMode::LiveInstant, "Normal | Swagger | Drunk | Injured | Gangster", "Applies live movement clipset."),
-                MenuItem::value("Vocalizer (Press Enter)", vocal_lbl, act(TrainerAction::CycleVocalize), ApplyMode::Action, "Taunt | Curse | Insult | Roar | Bark | Scream", "Left/Right picks line; Enter shouts it!"),
+                MenuItem::value("Vocalizer (Press Num 5)", vocal_lbl, act(TrainerAction::CycleVocalize), ApplyMode::Action, "Taunt | Curse | Insult | Roar | Bark | Scream", "Left/Right picks line; Num 5 shouts it!"),
                 MenuItem::toggle("Street Trash-Talk Chaos", eng::is_loop_ex(hook::LOOP_EX_STREET_VOCAL_CHAOS), act(TrainerAction::ToggleStreetVocalChaos), ApplyMode::LiveInstant, "Makes nearby street NPCs randomly curse, taunt & roar", "Runs safely at 1 Hz."),
             ]
         }
@@ -7166,7 +7166,7 @@ pub fn build_trainer_items(
                 MenuItem::toggle("Zero-Friction Ice Drift", tr.veh_ice_drift, act(TrainerAction::ToggleVehIceDrift), ApplyMode::LiveInstant, "Sets drift mode ON and tire grip to 0.25x ice", "Toggle OFF to restore 1.0x grip."),
                 MenuItem::value("Meme License Plate", plate_lbl, act(TrainerAction::CycleMemePlate), ApplyMode::Action, "FL MAN | M0 GOD | SUS 420 | YEET 69 | BYE COP | NO CAP", "Applies immediately to your active or last vehicle."),
                 MenuItem::divider("SPOONER CONTRAPTIONS"),
-                MenuItem::value("Spooner Quick-Attach Preset", att_lbl, act(TrainerAction::CycleSpoonerQuickAttach), ApplyMode::Action, "Ramp Bumper | Roof Mount | Player Hat | Carry Ahead", "Press Enter to attach selected Spooner object!"),
+                MenuItem::value("Spooner Quick-Attach Preset", att_lbl, act(TrainerAction::CycleSpoonerQuickAttach), ApplyMode::Action, "Ramp Bumper | Roof Mount | Player Hat | Carry Ahead", "Press Num 5 to attach selected Spooner object!"),
                 MenuItem::action_btn("Spawn Random Prop at Crosshair", act(TrainerAction::SpawnRandomPropCrosshair), ApplyMode::Action, "Drops a random physics prop 2.5m above your aim point", "Great for makeshift barricades & chaos."),
                 MenuItem::action_btn("Detach All Spooner Objects", act(TrainerAction::SpoonerDetachAllNow), ApplyMode::Action, "Cleanly detaches all glued Spooner contraptions", "Instant reset."),
             ]
@@ -7295,7 +7295,7 @@ pub fn build_trainer_items(
             let headwear_cnt = count_dept_items(tr, 2);
             let footwear_cnt = count_dept_items(tr, 3);
             let fit_tag = if tr.wardrobe_smart_fit { "FIT ON" } else { "MANUAL" };
-            let prev_tag = if tr.wardrobe_live_preview { "HOVER PREVIEW" } else { "ENTER TO EQUIP" };
+            let prev_tag = if tr.wardrobe_live_preview { "HOVER PREVIEW" } else { "NUM 5 TO EQUIP" };
             let status_row = MenuItem::status(
                 "Active Rig & Fitting Room",
                 format!(
@@ -7329,7 +7329,7 @@ pub fn build_trainer_items(
                         tr.wardrobe_live_preview,
                         act(TrainerAction::ToggleWardrobeLivePreview),
                         ApplyMode::LiveInstant,
-                        "OFF (Recommended): nothing equips until you press Enter / Click • ON: auto-try-on on hover",
+                        "OFF (Recommended): nothing equips until you press Num 5 / Click • ON: auto-try-on on hover",
                         "Keep OFF for clean browsing & zero unintended outfit swaps while scrolling.",
                     ),
                     MenuItem::toggle(
@@ -7547,7 +7547,7 @@ pub fn build_trainer_items(
                         !equipped.is_empty() || total_wardrobe > 0,
                         ApplyMode::Action,
                         "Rebind Clothing Fit Now, Quick-Clear Any Slot (15 groups) & inspect live worn items",
-                        "Auto-scans worn parts on open — Left removes any slot, Enter/Right cycles colors!",
+                        "Auto-scans worn parts on open — Left removes any slot, Num 5/Right cycles colors!",
                     ),
                 ],
             }
@@ -7612,14 +7612,14 @@ pub fn build_trainer_items(
                     format!("Page {} / {} ({total})", page + 1, total_pages),
                     act(TrainerAction::CycleClothingPage),
                     ApplyMode::LiveInstant,
-                    "Left/Right or Enter to flip pages (20 items per page)",
+                    "Left/Right or Num 5 to flip pages (20 items per page)",
                     "Instant pagination across all 9,987 GTA VI wardrobe items.",
                 ),
             ];
             rows.push(MenuItem::divider(if tr.wardrobe_live_preview {
-                "HOVER = LIVE 3D PREVIEW • ENTER = KEEP • ←/→ = COLOR"
+                "HOVER = LIVE 3D PREVIEW • NUM 5 = KEEP • ←/→ = COLOR"
             } else {
-                "ENTER / CLICK = EQUIP • ←/→ = COLOR"
+                "NUM 5 / CLICK = EQUIP • ←/→ = COLOR"
             }));
             for it in &items[start..end] {
                 let g = eng::names::normalize_gender_code(&it.gender);
@@ -7631,9 +7631,9 @@ pub fn build_trainer_items(
                     act(TrainerAction::EquipWardrobePart(it.item_hash, false)),
                     ApplyMode::LiveInstant,
                     if tr.wardrobe_live_preview {
-                        "Hover for live 3D try-on • Enter keeps item • Left/Right cycles colorway"
+                        "Hover for live 3D try-on • Num 5 keeps item • Left/Right cycles colorway"
                     } else {
-                        "Press Enter or Click to equip • Left/Right cycles colorway"
+                        "Press Num 5 or Click to equip • Left/Right cycles colorway"
                     },
                     format!(
                         "Slot: {} • Style: {} • Rig: {} • Hash: 0x{:08X}",
@@ -7691,10 +7691,10 @@ pub fn build_trainer_items(
                 for (idx, name) in saved.iter().enumerate() {
                     rows.push(MenuItem::value(
                         name,
-                        "Click/Enter=Load | 2x Left=Del",
+                        "Click/Num 5=Load | 2x Left=Del",
                         act(TrainerAction::SavedLookAction(idx)),
                         ApplyMode::Action,
-                        "Click / Enter to apply saved outfit + body; press Left 2x to delete",
+                        "Click / Num 5 to apply saved outfit + body; press Left 2x to delete",
                         format!("Saved JSON preset: Outfits\\{name}.json"),
                     ));
                 }
@@ -7716,7 +7716,7 @@ pub fn build_trainer_items(
                 format!("Page {} / {} ({total})", page + 1, total_pages),
                 act(TrainerAction::CycleOutfitPage),
                 ApplyMode::LiveInstant,
-                "Left/Right or Enter to flip pages",
+                "Left/Right or Num 5 to flip pages",
                 "Browse all 353+ segregated GTA VI outfits.",
             ));
             for (h, name, gender) in &outfits[start..end] {
@@ -7732,9 +7732,9 @@ pub fn build_trainer_items(
                     act(TrainerAction::ApplyNamedOutfit(*h)),
                     ApplyMode::LiveInstant,
                     if tr.wardrobe_live_preview {
-                        "Hover for live 3D outfit try-on • Enter confirms & keeps full outfit"
+                        "Hover for live 3D outfit try-on • Num 5 confirms & keeps full outfit"
                     } else {
-                        "Press Enter or Click to equip this full outfit"
+                        "Press Num 5 or Click to equip this full outfit"
                     },
                     format!(
                         "Collection: {} • Handle: 0x{:08X}",
@@ -7783,7 +7783,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::ToggleWardrobeLivePreview),
                     ApplyMode::LiveInstant,
                     "Hover any hairstyle, dye, or beard to preview it live on the character (Back reverts)",
-                    "Safe preview mode: never overwrites Lock Hair & Beard until you press Enter/Click.",
+                    "Safe preview mode: never overwrites Lock Hair & Beard until you press Num 5/Click.",
                 ),
                 MenuItem::value(
                     "Salon Target",
@@ -7870,13 +7870,13 @@ pub fn build_trainer_items(
                     format!("Page {} / {} ({total})", page + 1, total_pages),
                     act(TrainerAction::CycleGroomingPage),
                     ApplyMode::LiveInstant,
-                    "Left/Right or Enter to flip pages (20 per page)",
+                    "Left/Right or Num 5 to flip pages (20 per page)",
                     "Instant salon browsing.",
                 ),
                 MenuItem::divider(if tr.wardrobe_live_preview {
-                    "HOVER = LIVE 3D SALON PREVIEW • ENTER = KEEP"
+                    "HOVER = LIVE 3D SALON PREVIEW • NUM 5 = KEEP"
                 } else {
-                    "ENTER / CLICK = APPLY • ←/→ = SHADE"
+                    "NUM 5 / CLICK = APPLY • ←/→ = SHADE"
                 }),
             ];
             for it in &items[start..end] {
@@ -7889,9 +7889,9 @@ pub fn build_trainer_items(
                     act(TrainerAction::EquipWardrobePart(it.item_hash, false)),
                     ApplyMode::LiveInstant,
                     if tr.wardrobe_live_preview {
-                        "Hover for live 3D salon preview • Enter keeps style • Left/Right cycles shade"
+                        "Hover for live 3D salon preview • Num 5 keeps style • Left/Right cycles shade"
                     } else {
-                        "Press Enter or Click to apply • Left/Right cycles shade"
+                        "Press Num 5 or Click to apply • Left/Right cycles shade"
                     },
                     format!(
                         "Slot: {} • Style: {} • Rig: {} • Hash: 0x{:08X}",
@@ -7957,7 +7957,7 @@ pub fn build_trainer_items(
                     (tr.body_fat + 1.0) / 3.0,
                     act(TrainerAction::AdjustBodyFat),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (-1.00 Lean to +2.00 Heavy; Enter = 0.00)",
+                    "Drag or Left/Right (-1.00 Lean to +2.00 Heavy; Num 5 = 0.00)",
                     "Drives native skeleton + MetaPed fat sculpting live.",
                 ),
                 MenuItem::slider(
@@ -7966,7 +7966,7 @@ pub fn build_trainer_items(
                     (tr.body_muscle + 0.5) / 2.5,
                     act(TrainerAction::AdjustBodyMuscle),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (-0.50 Slim to +2.00 Jacked; Enter = 0.00)",
+                    "Drag or Left/Right (-0.50 Slim to +2.00 Jacked; Num 5 = 0.00)",
                     "Live muscle mass sculptor.",
                 ),
                 MenuItem::slider(
@@ -7975,7 +7975,7 @@ pub fn build_trainer_items(
                     tr.body_muscle_def / 1.5,
                     act(TrainerAction::AdjustBodyMuscleDef),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (0.00 Soft to 1.50 Shredded; Enter = 0.00)",
+                    "Drag or Left/Right (0.00 Soft to 1.50 Shredded; Num 5 = 0.00)",
                     "Controls muscular definition & vascularity.",
                 ),
                 MenuItem::slider(
@@ -7984,7 +7984,7 @@ pub fn build_trainer_items(
                     (f32::from(tr.body_height_cm) - 140.0) / 90.0,
                     act(TrainerAction::AdjustBodyHeightCm),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (140 cm to 230 cm; Enter = 180 cm default)",
+                    "Drag or Left/Right (140 cm to 230 cm; Num 5 = 180 cm default)",
                     "Native Mat34V + metabolism height scaling (vehicle-safe!).",
                 ),
                 MenuItem::slider(
@@ -7993,7 +7993,7 @@ pub fn build_trainer_items(
                     (tr.body_scale - 0.50) / 1.75,
                     act(TrainerAction::AdjustBodyScale),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right (0.50x to 2.25x; Enter = 1.00x default)",
+                    "Drag or Left/Right (0.50x to 2.25x; Num 5 = 1.00x default)",
                     "Scales full body proportions uniformly.",
                 ),
                 MenuItem::value(
@@ -8002,7 +8002,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleGymFitnessProfile),
                     ApplyMode::Action,
                     "Syncs GTA VI Fat / Muscle / Cardio / Focus gym fitness levels",
-                    "Press Enter or Left/Right to apply fitness profile.",
+                    "Press Num 5 or Left/Right to apply fitness profile.",
                 ),
                 MenuItem::action_btn(
                     "Reset All Body Morphs & Height",
@@ -8018,7 +8018,7 @@ pub fn build_trainer_items(
                     act(TrainerAction::CycleBodyMorphRegion),
                     ApplyMode::LiveInstant,
                     "Filter the 27 morph sliders by body zone (Bust, Glutes, Hips, Arms, Legs...)",
-                    "Drag any slider below or use Left/Right (-0.15/+0.15) • Enter resets axis to 0.",
+                    "Drag any slider below or use Left/Right (-0.15/+0.15) • Num 5 resets axis to 0.",
                 ),
             ];
             let all_morphs = eng::names::body_morphs();
@@ -8037,7 +8037,7 @@ pub fn build_trainer_items(
                     frac,
                     act(TrainerAction::AdjustBodyMorph(m.expr_hash)),
                     ApplyMode::LiveInstant,
-                    "Drag or Left/Right to sculpt live • Press Enter to reset axis to 0.00",
+                    "Drag or Left/Right to sculpt live • Press Num 5 to reset axis to 0.00",
                     format!(
                         "Region: {} • Range: {:+.1}..{:+.1} • Hash: 0x{:08X}",
                         m.region, m.min, m.max, m.expr_hash
@@ -8089,7 +8089,7 @@ pub fn build_trainer_items(
                     format!("Page {} / {} ({total})", page + 1, total_pages),
                     act(TrainerAction::CycleTattooPage),
                     ApplyMode::LiveInstant,
-                    "Left/Right or Enter to flip pages (20 tattoos per page)",
+                    "Left/Right or Num 5 to flip pages (20 tattoos per page)",
                     "Instant browsing across all 1,458 tattoos.",
                 ),
                 MenuItem::action_btn(
@@ -8107,9 +8107,9 @@ pub fn build_trainer_items(
                     "Clean slate.",
                 ),
                 MenuItem::divider(if tr.wardrobe_live_preview {
-                    "HOVER = LIVE 3D PREVIEW • ENTER = APPLY TATTOO"
+                    "HOVER = LIVE 3D PREVIEW • NUM 5 = APPLY TATTOO"
                 } else {
-                    "ENTER / CLICK = APPLY TATTOO"
+                    "NUM 5 / CLICK = APPLY TATTOO"
                 }),
             ];
             for t in &list[start..end] {
@@ -8119,9 +8119,9 @@ pub fn build_trainer_items(
                     act(TrainerAction::EquipWardrobePart(t.item_hash, true)),
                     ApplyMode::LiveInstant,
                     if tr.wardrobe_live_preview {
-                        "Hover for live 3D ink preview • Enter applies & stacks tattoo cleanly"
+                        "Hover for live 3D ink preview • Num 5 applies & stacks tattoo cleanly"
                     } else {
-                        "Press Enter or Click to apply & stack this tattoo"
+                        "Press Num 5 or Click to apply & stack this tattoo"
                     },
                     format!(
                         "Area: {} • Sub-Zone: {} ({}) • Hash: 0x{:08X}",
@@ -8185,7 +8185,7 @@ pub fn build_trainer_items(
                     "Reads live MetaPed component table directly from the active ped",
                     "Refreshes every worn clothing, hair, accessory & tattoo item below.",
                 ),
-                MenuItem::divider("WORN PARTS (ENTER/→=COLOR • ←=REMOVE)"),
+                MenuItem::divider("WORN PARTS (NUM 5/→=COLOR • ←=REMOVE)"),
             ];
             if parts.is_empty() {
                 rows.push(MenuItem::status(
@@ -8209,7 +8209,7 @@ pub fn build_trainer_items(
                         "→Var | ←Rem",
                         act(TrainerAction::EquippedPartAction(p.item_hash, p.category_hash)),
                         ApplyMode::Action,
-                        "Enter/Right cycles item variation; Left removes this clothing category",
+                        "Num 5/Right cycles item variation; Left removes this clothing category",
                         format!(
                             "Slot: {slot_str} • Item: 0x{:08X} • Cat: 0x{:08X}",
                             p.item_hash, p.category_hash
@@ -11285,7 +11285,7 @@ pub fn execute_trainer_action(
                 if tr.wardrobe_live_preview {
                     "Auto-Equip on Hover (3D Preview) ON!".into()
                 } else {
-                    "Auto-Equip on Hover OFF (Enter / Click to equip)".into()
+                    "Auto-Equip on Hover OFF (Num 5 / Click to equip)".into()
                 },
                 true,
             ));

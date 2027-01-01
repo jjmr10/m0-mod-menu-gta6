@@ -3749,7 +3749,7 @@ pub fn install_m0(
         ));
     } else {
         log.push(format!(
-            "Hotkeys: [{}] M0 Menu  |  [{}] GTA VI Trainer  |  [Tab] Switch  |  [{}] Waypoint",
+            "Hotkeys: [{}] M0 Menu  |  [{}] GTA VI Trainer  |  [Num .] Switch  |  [{}] Waypoint",
             vk_display_name(saved_hk.open_vk),
             vk_display_name(saved_hk.trainer_vk),
             vk_display_name(saved_hk.waypoint_vk),
@@ -4507,7 +4507,7 @@ pub fn install_m0_vodka(
         ));
     } else {
         log.push(format!(
-            "Hotkeys: [{}] M0 Booster & Picture Studio  |  [{}] GTA VI Trainer  |  [Tab] Switch  |  [{}] Waypoint",
+            "Hotkeys: [{}] M0 Booster & Picture Studio  |  [{}] GTA VI Trainer  |  [Num .] Switch  |  [{}] Waypoint",
             vk_display_name(saved_hk.open_vk),
             vk_display_name(saved_hk.trainer_vk),
             vk_display_name(saved_hk.waypoint_vk),
@@ -6170,7 +6170,7 @@ pub fn install_m0_bogdy(
         ));
     } else {
         log.push(format!(
-            "Hotkeys: [{}] M0 Booster & Picture Studio  |  [{}] GTA VI Trainer  |  [Tab] Switch  |  [{}] Waypoint",
+            "Hotkeys: [{}] M0 Booster & Picture Studio  |  [{}] GTA VI Trainer  |  [Num .] Switch  |  [{}] Waypoint",
             vk_display_name(saved_hk.open_vk),
             vk_display_name(saved_hk.trainer_vk),
             vk_display_name(saved_hk.waypoint_vk),
